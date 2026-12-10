@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fff5f3" />
+    <meta
+      name="description"
+      content="Elegí tus postres caseros favoritos de Postres Antojitos."
+    />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+    <title>Postres Antojitos | Tus antojitos dulces favoritos</title>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="site-header">
+        <button class="install-button" id="install-button" type="button">
+          <span>Instalar app</span>
+          <span aria-hidden="true">↓</span>
+        </button>
+
+        <a class="brand" href="./" aria-label="Postres Antojitos, inicio">
+          <span class="brand-sparkle brand-sparkle--left" aria-hidden="true">✦</span>
+          <span class="brand-heart brand-heart--left" aria-hidden="true">♡</span>
+          <span class="brand-name">Postres<br />Antojitos</span>
+          <span class="brand-heart brand-heart--right" aria-hidden="true">♡</span>
+          <span class="brand-sparkle brand-sparkle--right" aria-hidden="true">✧</span>
+        </a>
+        <p class="tagline">¡Tus antojitos dulces favoritos! <span aria-hidden="true">💕</span></p>
+
+        <label class="search-box">
+          <span class="sr-only">Buscar postres</span>
+          <input id="search-input" type="search" placeholder="Buscar antojo..." autocomplete="off" />
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="10.8" cy="10.8" r="6.8"></circle>
+            <path d="m16 16 4.5 4.5"></path>
+          </svg>
+        </label>
+
+        <nav class="filter-tabs" aria-label="Filtrar postres">
+          <button class="filter-chip is-active" data-filter="all" type="button">Todos</button>
+          <button class="filter-chip" data-filter="potes" type="button">Potes</button>
+          <button class="filter-chip" data-filter="new" type="button">Novedades</button>
+          <button class="filter-chip" data-filter="favorites" type="button">Favoritos <span id="favorite-count"></span></button>
+        </nav>
+      </header>
+
+      <main>
+        <section class="catalog-section" aria-label="Catálogo de postres">
+          <div class="catalog-heading">
+            <p class="eyebrow">Hechos con cariño, para disfrutar</p>
+            <h1>Un gustito para hoy <span aria-hidden="true">♡</span></h1>
+          </div>
+          <div class="product-grid" id="product-grid" aria-live="polite"></div>
+          <p class="empty-state" id="empty-state" hidden>No encontramos ese antojito. Probá con otro nombre.</p>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <span class="footer-cup" aria-hidden="true">🍨</span>
+        <span>Aprox. 250/300 g</span>
+        <span class="footer-divider" aria-hidden="true"></span>
+        <span>Pedidos por encargo</span>
+        <span class="footer-heart" aria-hidden="true">♡</span>
+        <a class="admin-link" href="./admin.html">Administrar</a>
+      </footer>
+    </div>
+
+    <aside class="order-bar" aria-label="Resumen del pedido">
+      <button class="order-summary" id="open-cart-button" type="button" aria-label="Ver tu pedido">
+        <span class="order-label">Tu pedido</span>
+        <span class="order-count" id="order-count">0 antojitos</span>
+        <span class="order-bag" aria-hidden="true">🛍️</span>
+      </button>
+      <button class="whatsapp-button" id="whatsapp-button" type="button">
+        <span>Pedir por WhatsApp</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M20.5 11.7a8.6 8.6 0 0 1-12.7 7.5L3 20.5l1.4-4.6a8.6 8.6 0 1 1 16.1-4.2Z"></path>
+          <path d="M8.2 8.3c.2-.5.4-.5.7-.5h.5c.2 0 .4.1.5.4l.7 1.7c.1.2.1.4-.1.6l-.5.6c-.2.2-.2.4 0 .6.4.7 1 1.3 1.7 1.7.2.1.4.1.6-.1l.6-.7c.2-.2.4-.2.6-.1l1.6.8c.3.1.4.3.4.5 0 .4-.2 1.2-.7 1.6-.5.5-1.2.7-2 .5-1.2-.3-2.6-1-3.8-2.2-1.2-1.2-2-2.6-2.2-3.8-.2-.7 0-1.4.4-1.8Z"></path>
+        </svg>
+      </button>
+    </aside>
+
+    <dialog class="cart-dialog" id="cart-dialog" aria-labelledby="cart-title">
+      <div class="dialog-header">
+        <div>
+          <p class="eyebrow">Ya casi llega lo dulce</p>
+          <h2 id="cart-title">Tu pedido <span aria-hidden="true">♡</span></h2>
+        </div>
+        <button class="icon-button close-dialog" type="button" aria-label="Cerrar pedido">×</button>
+      </div>
+      <div class="cart-items" id="cart-items"></div>
+      <p class="cart-empty" id="cart-empty">Tu carrito está esperando su primer antojito 🍓</p>
+      <div class="cart-total" id="cart-total" hidden>
+        <span>Total</span>
+        <strong id="cart-total-value">$0</strong>
+      </div>
+      <button class="dialog-whatsapp" id="dialog-whatsapp-button" type="button">Continuar por WhatsApp <span aria-hidden="true">↗</span></button>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="./catalog-defaults.js"></script>
+    <script src="./firebase-config.js"></script>
+    <script src="./app.js" defer></script>
+  </body>
+</html>

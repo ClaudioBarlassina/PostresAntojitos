@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#fff5f3" />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./admin.css" />
+    <title>Administración | Postres Antojitos</title>
+  </head>
+  <body class="admin-page">
+    <main class="admin-shell">
+      <header class="admin-header">
+        <a class="admin-brand" href="./index.html" aria-label="Volver a Postres Antojitos">
+          Postres <strong>Antojitos</strong>
+        </a>
+        <a class="back-to-shop" href="./index.html">Volver a la tienda <span aria-hidden="true">↗</span></a>
+      </header>
+
+      <section class="admin-intro">
+        <p class="eyebrow">Solo para el equipo</p>
+        <h1>Administrar catálogo <span aria-hidden="true">♡</span></h1>
+        <p>Editá nombres, precios, descripciones y fotos desde este panel. Los cambios se reflejan en la tienda.</p>
+      </section>
+
+      <p class="admin-notice" id="admin-status" role="status">Comprobando la configuración del panel...</p>
+
+      <section class="admin-card config-card" id="config-needed" hidden>
+        <h2>Falta conectar Firebase Authentication</h2>
+        <p>Completá la configuración siguiendo <a href="./BACKEND_SETUP.md">la guía de configuración</a>.</p>
+      </section>
+
+      <section class="admin-card login-card" id="login-section" hidden>
+        <h2>Ingresar como administrador</h2>
+        <form id="login-form">
+          <label>
+            Correo electrónico
+            <input id="admin-email" name="email" type="email" autocomplete="username" required />
+          </label>
+          <label>
+            Contraseña
+            <input id="admin-password" name="password" type="password" autocomplete="current-password" required />
+          </label>
+          <p class="form-message" id="login-message" role="alert"></p>
+          <button class="admin-primary-button" id="login-button" type="submit">Ingresar</button>
+        </form>
+      </section>
+
+      <section class="admin-panel" id="admin-panel" hidden>
+        <div class="panel-heading">
+          <div>
+            <h2>Productos</h2>
+            <p id="signed-in-email"></p>
+          </div>
+          <button class="admin-secondary-button" id="signout-button" type="button">Cerrar sesión</button>
+        </div>
+
+        <p class="catalog-status" id="catalog-status" role="status"></p>
+        <div class="catalog-actions">
+          <button class="admin-secondary-button" id="refresh-button" type="button">Actualizar</button>
+          <button class="admin-primary-button" id="seed-button" type="button" hidden>Cargar productos iniciales</button>
+        </div>
+        <div class="admin-product-grid" id="admin-product-grid"></div>
+      </section>
+    </main>
+
+    <script src="./catalog-defaults.js"></script>
+    <script src="./firebase-config.js"></script>
+    <script type="module" src="./admin.js"></script>
+  </body>
+</html>
