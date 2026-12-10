@@ -1,8 +1,8 @@
-import "dotenv/config";
+﻿import "dotenv/config";
 import express from "express";
 import { MongoClient } from "mongodb";
 import { v2 as cloudinary } from "cloudinary";
-import { cert, initializeApp } from "firebase-admin/app";
+import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -10,14 +10,21 @@ import { fileURLToPath } from "node:url";
 import { normalizeProduct } from "./product-schema.js";
 
 const rootDirectory = path.dirname(fileURLToPath(import.meta.url));
-const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
 const cloudinaryFolder = "postres-antojitos/products";
-const adminUids = new Set(
-  (process.env.ADMIN_UIDS || "")
-    .split(",")
-    .map((uid) => uid.trim())
-    .filter(Boolean),
-);
+
+function getCloudName() {
+  return process.env.CLOUDINARY_CLOUD_NAME?.trim();
+}
+
+function getAdminUids() {
+  return new Set(
+    (process.env.ADMIN_UIDS || "")
+      .split(",")
+      .map((uid) => uid.trim())
+      .filter(Boolean),
+  );
+}
+
 const app = express();
 
 app.disable("x-powered-by");
@@ -36,7 +43,7 @@ function requireEnvironment() {
   if (missing.length) {
     throw new Error(`Faltan variables de entorno: ${missing.join(", ")}`);
   }
-  if (adminUids.size === 0) {
+  if (getAdminUids().size === 0) {
     throw new Error("Falta configurar al menos un UID en ADMIN_UIDS.");
   }
   if (
@@ -49,6 +56,72 @@ function requireEnvironment() {
   }
 }
 
+let initPromise;
+
+export async function ensureInitialized() {
+  if (!initPromise) {
+    initPromise = initialize().catch((error) => {
+      initPromise = undefined;
+      throw error;
+    });
+  }
+  return initPromise;
+}
+
+async function initialize() {
+  requireEnvironment();
+
+  let serviceAccount;
+  if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()) {
+    serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  } else {
+    const configuredPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH.replace(
+      /[\\/]+/g,
+      path.sep,
+    );
+    const serviceAccountPath = path.resolve(rootDirectory, configuredPath);
+    serviceAccount = JSON.parse(await readFile(serviceAccountPath, "utf8"));
+  }
+  if (serviceAccount.project_id !== process.env.FIREBASE_PROJECT_ID) {
+    throw new Error("La cuenta de servicio no pertenece al proyecto Firebase configurado.");
+  }
+
+  if (getApps().length === 0) {
+    initializeApp({
+      credential: cert(serviceAccount),
+      projectId: process.env.FIREBASE_PROJECT_ID,
+    });
+  }
+
+  cloudinary.config({
+    cloud_name: getCloudName(),
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+    secure: true,
+  });
+
+  const globalForMongo = globalThis.__postresAntojitos ?? (globalThis.__postresAntojitos = {});
+  if (!globalForMongo.mongoClientPromise) {
+    const mongoClient = new MongoClient(process.env.MONGODB_URI);
+    globalForMongo.mongoClientPromise = mongoClient.connect().then(() => mongoClient);
+  }
+  const mongoClient = await globalForMongo.mongoClientPromise;
+  app.locals.products = mongoClient
+    .db(process.env.MONGODB_DATABASE)
+    .collection("products");
+
+  return app;
+}
+
+app.use("/api", async (req, res, next) => {
+  try {
+    await ensureInitialized();
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
+
 async function authenticateAdmin(req, res, next) {
   const authorization = req.get("authorization") || "";
   const match = authorization.match(/^Bearer\s+(.+)$/i);
@@ -59,7 +132,7 @@ async function authenticateAdmin(req, res, next) {
 
   try {
     const identity = await getAuth().verifyIdToken(match[1]);
-    if (!adminUids.has(identity.uid)) {
+    if (!getAdminUids().has(identity.uid)) {
       res.status(403).json({ error: "Esta cuenta no tiene permisos de administración." });
       return;
     }
@@ -115,7 +188,7 @@ app.post("/api/admin/cloudinary/signature", authenticateAdmin, (req, res) => {
 
   res.json({
     apiKey: process.env.CLOUDINARY_API_KEY,
-    cloudName,
+    cloudName: getCloudName(),
     folder: cloudinaryFolder,
     timestamp,
     signature,
@@ -130,6 +203,7 @@ app.post("/api/admin/products/seed", authenticateAdmin, async (req, res, next) =
       return;
     }
 
+    const cloudName = getCloudName();
     const products = inputProducts.map((input) =>
       normalizeProduct(input, { cloudName }),
     );
@@ -156,7 +230,7 @@ app.put("/api/admin/products/:id", authenticateAdmin, async (req, res, next) => 
   try {
     const product = normalizeProduct(req.body, {
       id: req.params.id,
-      cloudName,
+      cloudName: getCloudName(),
     });
     const { id, ...data } = product;
     const products = req.app.locals.products;
@@ -237,41 +311,8 @@ app.use((error, req, res, next) => {
   res.status(500).json({ error: "Ocurrió un error. Revisá la configuración del servidor." });
 });
 
-async function start() {
-  requireEnvironment();
-
-  let serviceAccount;
-  if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()) {
-    serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
-  } else {
-    const configuredPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH.replace(
-      /[\\/]+/g,
-      path.sep,
-    );
-    const serviceAccountPath = path.resolve(rootDirectory, configuredPath);
-    serviceAccount = JSON.parse(await readFile(serviceAccountPath, "utf8"));
-  }
-  if (serviceAccount.project_id !== process.env.FIREBASE_PROJECT_ID) {
-    throw new Error("La cuenta de servicio no pertenece al proyecto Firebase configurado.");
-  }
-
-  initializeApp({
-    credential: cert(serviceAccount),
-    projectId: process.env.FIREBASE_PROJECT_ID,
-  });
-
-  cloudinary.config({
-    cloud_name: cloudName,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
-    secure: true,
-  });
-
-  const mongoClient = new MongoClient(process.env.MONGODB_URI);
-  await mongoClient.connect();
-  app.locals.products = mongoClient
-    .db(process.env.MONGODB_DATABASE)
-    .collection("products");
+async function startLocal() {
+  await ensureInitialized();
 
   const port = Number(process.env.PORT) || 3000;
   const server = app.listen(port, () => {
@@ -280,13 +321,23 @@ async function start() {
 
   const shutdown = async () => {
     server.close();
-    await mongoClient.close();
+    const mongoClient = globalThis.__postresAntojitos?.mongoClientPromise
+      ? await globalThis.__postresAntojitos.mongoClientPromise.catch(() => null)
+      : null;
+    if (mongoClient) await mongoClient.close();
   };
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);
 }
 
-start().catch((error) => {
-  console.error("No se pudo iniciar el servidor:", error.message);
-  process.exitCode = 1;
-});
+const isMainModule =
+  process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+
+if (isMainModule && !process.env.VERCEL) {
+  startLocal().catch((error) => {
+    console.error("No se pudo iniciar el servidor:", error.message);
+    process.exitCode = 1;
+  });
+}
+
+export default app;
