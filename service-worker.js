@@ -1,4 +1,4 @@
-const CACHE_NAME = "postres-antojitos-v7";
+const CACHE_NAME = "postres-antojitos-v8";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -50,15 +50,26 @@ self.addEventListener("fetch", (event) => {
   if (requestUrl.pathname.startsWith("/api/")) return;
 
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) return cachedResponse;
-
-      return fetch(event.request).catch(() => {
+    fetch(event.request, { cache: "no-cache" })
+      .then(async (response) => {
+        if (response.ok) {
+          try {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(event.request, response.clone());
+          } catch (error) {
+            console.error("No se pudo actualizar la caché de la app:", error);
+          }
+        }
+        return response;
+      })
+      .catch(async (error) => {
+        console.warn("No hay conexión; se intentará usar la copia guardada.", error);
+        const cachedResponse = await caches.match(event.request);
+        if (cachedResponse) return cachedResponse;
         if (event.request.mode === "navigate") {
           return caches.match("./index.html");
         }
         return Response.error();
-      });
-    }),
+      }),
   );
 });
