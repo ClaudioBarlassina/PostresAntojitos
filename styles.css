@@ -794,21 +794,21 @@ input:focus-visible {
 
 @media (max-width: 560px) {
   .product-footer {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
+    gap: 6px;
   }
 
   .product-price {
-    align-self: flex-start;
-    font-size: 1.35rem;
+    font-size: clamp(0.9rem, 3.6vw, 1.2rem);
   }
 
   .add-button {
-    width: 100%;
-    min-height: 42px;
-    padding: 8px 12px;
-    font-size: 0.9rem;
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 0;
+    min-height: 40px;
+    padding: 7px clamp(6px, 2vw, 11px);
+    font-size: clamp(0.68rem, 3.5vw, 0.85rem);
+    white-space: nowrap;
   }
 }
 
@@ -911,11 +911,6 @@ input:focus-visible {
     min-height: 36px;
     padding: 5px 10px;
     font-size: 0.8rem;
-  }
-
-  .add-button {
-    padding-right: 17px;
-    padding-left: 17px;
   }
 
   .order-bar {
