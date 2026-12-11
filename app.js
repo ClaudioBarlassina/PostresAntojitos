@@ -5,7 +5,8 @@ const STORAGE_KEYS = {
   favorites: "postres-antojitos-favorites",
 };
 
-const WHATSAPP_PHONE = "543537571489";
+// Formato internacional para wa.me (Argentina móvil): 54 + 9 + código de área + número (sin 0 ni 15)
+const WHATSAPP_PHONE = "5493537571489";
 
 const state = {
   filter: "all",
