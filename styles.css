@@ -311,8 +311,8 @@ input:focus-visible {
   top: 0;
   right: 0;
   left: 0;
-  height: 11px;
-  background: radial-gradient(circle at 12px 0, #f3e0d1 9px, transparent 9.5px) 0 0 / 24px 11px repeat-x;
+  height: 17px;
+  background: radial-gradient(circle at 20px 0, #f3e0d1 15px, transparent 15.5px) 0 0 / 40px 18px repeat-x;
   content: "";
   pointer-events: none;
 }
@@ -873,6 +873,11 @@ input:focus-visible {
 
   .product-image-frame {
     border-radius: 17px;
+  }
+
+  .product-image-frame::before {
+    height: 8px;
+    background: radial-gradient(circle at 8px 0, #f3e0d1 6px, transparent 6.5px) 0 0 / 16px 8px repeat-x;
   }
 
   .favorite-button {
