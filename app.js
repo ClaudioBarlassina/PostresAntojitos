@@ -5,7 +5,7 @@ const STORAGE_KEYS = {
   favorites: "postres-antojitos-favorites",
 };
 
-const WHATSAPP_PHONE = "5493537571489";
+const WHATSAPP_PHONE = "543537571489";
 
 const state = {
   filter: "all",
