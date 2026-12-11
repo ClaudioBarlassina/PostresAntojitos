@@ -303,6 +303,13 @@ function sendWhatsAppOrder() {
     ? `https://wa.me/${WHATSAPP_PHONE}?text=${message}`
     : `https://wa.me/?text=${message}`;
   window.open(destination, "_blank", "noopener,noreferrer");
+
+  state.cart = {};
+  saveStorage(STORAGE_KEYS.cart, state.cart);
+  renderOrderBar();
+  renderCart();
+  if (typeof cartDialog.close === "function" && cartDialog.open) cartDialog.close();
+
   showToast(
     WHATSAPP_PHONE
       ? "Se preparó tu pedido en WhatsApp."
