@@ -72,10 +72,16 @@ async function initialize() {
   requireEnvironment();
 
   let serviceAccount;
-  if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()) {
-    serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+  if (serviceAccountJson) {
+    if (!serviceAccountJson.startsWith("{")) {
+      throw new Error(
+        "FIREBASE_SERVICE_ACCOUNT_JSON debe contener el JSON completo de la cuenta de servicio (debe empezar con '{'), no una ruta de archivo.",
+      );
+    }
+    serviceAccount = JSON.parse(serviceAccountJson);
   } else {
-    const configuredPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH.replace(
+    const configuredPath = (process.env.FIREBASE_SERVICE_ACCOUNT_PATH || "").replace(
       /[\\/]+/g,
       path.sep,
     );
