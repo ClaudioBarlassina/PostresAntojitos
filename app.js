@@ -111,6 +111,9 @@ function renderProducts() {
       card.className = `product-card${soldOut ? " is-sold-out" : ""}`;
       card.style.animationDelay = `${Math.min(index * 55, 330)}ms`;
 
+      const imageFrame = document.createElement("div");
+      imageFrame.className = "product-image-frame";
+
       const photo = document.createElement("img");
       photo.className = "product-photo";
       photo.src = product.image;
@@ -140,14 +143,10 @@ function renderProducts() {
       const meta = document.createElement("div");
       meta.className = "product-meta";
 
-      const price = document.createElement("span");
-      price.className = "product-price";
-      price.textContent = formatPrice(product.price);
-
       const weight = document.createElement("span");
       weight.className = "product-weight";
-      weight.textContent = "250/300 g";
-      meta.append(price, weight);
+      weight.textContent = "⚖ 250/300 g";
+      meta.append(weight);
 
       const addButton = document.createElement("button");
       addButton.className = "add-button";
@@ -159,19 +158,31 @@ function renderProducts() {
         addButton.disabled = true;
       }
 
-      card.append(photo, favoriteButton);
+      imageFrame.append(photo, favoriteButton);
       if (soldOut) {
         const badge = document.createElement("span");
         badge.className = "sold-out-badge";
         badge.textContent = "Agotado";
-        card.append(badge);
+        imageFrame.append(badge);
       } else if (product.isNew) {
         const badge = document.createElement("span");
         badge.className = "new-badge";
         badge.textContent = "Nuevo";
-        card.append(badge);
+        imageFrame.append(badge);
       }
-      card.append(name, description, meta, addButton);
+
+      const footer = document.createElement("div");
+      footer.className = "product-footer";
+
+      const price = document.createElement("span");
+      price.className = "product-price";
+      price.textContent = formatPrice(product.price);
+      footer.append(price, addButton);
+
+      const info = document.createElement("div");
+      info.className = "product-info";
+      info.append(name, description, meta, footer);
+      card.append(imageFrame, info);
       return card;
     }),
   );
