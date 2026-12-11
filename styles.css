@@ -311,8 +311,8 @@ input:focus-visible {
   top: 0;
   right: 0;
   left: 0;
-  height: 17px;
-  background: radial-gradient(circle at 20px 0, #f3e0d1 15px, transparent 15.5px) 0 0 / 40px 18px repeat-x;
+  height: 11px;
+  background: radial-gradient(circle at 12px 0, #f3e0d1 9px, transparent 9.5px) 0 0 / 24px 11px repeat-x;
   content: "";
   pointer-events: none;
 }
