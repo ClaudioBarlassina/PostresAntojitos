@@ -161,6 +161,8 @@ function publicProduct(product) {
     imagePublicId: product.imagePublicId || null,
     isNew: product.isNew === true,
     sortOrder: product.sortOrder,
+    stock: Number.isSafeInteger(product.stock) && product.stock >= 0 ? product.stock : null,
+    soldOut: product.soldOut === true,
   };
 }
 

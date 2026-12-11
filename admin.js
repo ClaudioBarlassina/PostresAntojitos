@@ -113,11 +113,27 @@ function createProductCard(product, isSaved) {
   const title = document.createElement("h3");
   title.className = "admin-product-title";
   title.textContent = product.name;
-  top.append(preview, title);
+
+  const stockChip = document.createElement("span");
+  stockChip.className = "admin-stock-chip";
+  stockChip.setAttribute("role", "status");
+
+  const heading = document.createElement("div");
+  heading.className = "admin-product-heading";
+  heading.append(title, stockChip);
+  top.append(preview, heading);
 
   const name = createField("Nombre", "name", product.name);
   const description = createField("Descripción", "description", product.description, "textarea");
   const price = createField("Precio", "price", String(product.price), "number");
+  const stockField = createField(
+    "Stock (vacío = sin límite)",
+    "stock",
+    Number.isSafeInteger(product.stock) ? String(product.stock) : "",
+    "number",
+  );
+  const stockInput = stockField.querySelector("input");
+  stockInput.placeholder = "Sin límite";
 
   const fileLabel = document.createElement("label");
   fileLabel.className = "admin-field";
@@ -159,6 +175,41 @@ function createProductCard(product, isSaved) {
   newToggle.disabled = !isSaved;
   newLabel.append(newToggle, document.createTextNode("Mostrar como novedad"));
 
+  const soldOutLabel = document.createElement("label");
+  soldOutLabel.className = "admin-new-toggle";
+  const soldOutToggle = document.createElement("input");
+  soldOutToggle.type = "checkbox";
+  soldOutToggle.name = "soldOut";
+  soldOutToggle.checked = product.soldOut === true;
+  soldOutToggle.disabled = !isSaved;
+  soldOutLabel.append(
+    soldOutToggle,
+    document.createTextNode("Marcar como agotado (aunque haya stock)"),
+  );
+
+  function updateStockChip() {
+    const rawStock = stockInput.value.trim();
+    const stockValue = rawStock === "" ? null : Number(rawStock);
+    const stockIsValid =
+      stockValue === null || (Number.isSafeInteger(stockValue) && stockValue >= 0);
+    const isOut = stockIsValid && (soldOutToggle.checked || stockValue === 0);
+
+    card.classList.toggle("is-sold-out", isOut);
+    stockChip.classList.toggle("is-out", isOut);
+    if (!stockIsValid) {
+      stockChip.textContent = "Stock inválido";
+    } else if (isOut) {
+      stockChip.textContent = "Agotado";
+    } else {
+      stockChip.textContent =
+        stockValue === null ? "Sin límite de stock" : `${stockValue} en stock`;
+    }
+  }
+
+  stockInput.addEventListener("input", updateStockChip);
+  soldOutToggle.addEventListener("change", updateStockChip);
+  updateStockChip();
+
   const message = document.createElement("p");
   message.className = "product-save-message";
   message.setAttribute("role", "status");
@@ -170,7 +221,18 @@ function createProductCard(product, isSaved) {
   saveButton.textContent = isSaved ? "Guardar cambios" : "Guardá el catálogo primero";
   saveButton.disabled = !isSaved;
 
-  card.append(top, name, description, price, fileLabel, newLabel, message, saveButton);
+  card.append(
+    top,
+    name,
+    description,
+    price,
+    stockField,
+    fileLabel,
+    newLabel,
+    soldOutLabel,
+    message,
+    saveButton,
+  );
   return card;
 }
 
@@ -250,12 +312,23 @@ async function saveProduct(card) {
   const description = card.querySelector('[name="description"]').value.trim();
   const priceInput = card.querySelector('[name="price"]');
   const price = Number(priceInput.value);
+  const stockInput = card.querySelector('[name="stock"]');
+  const stockText = stockInput.value.trim();
+  const stock = stockText === "" ? null : Number(stockText);
   const fileInput = card.querySelector('[name="image"]');
   const file = fileInput.files?.[0];
   const saveButton = card.querySelector("[data-save-product]");
 
   if (!name || !description || !priceInput.value.trim() || !Number.isSafeInteger(price) || price < 0) {
     setProductMessage(card, "Ingresá un nombre, descripción y precio válido.", true);
+    return;
+  }
+  if (stock !== null && (!Number.isSafeInteger(stock) || stock < 0)) {
+    setProductMessage(
+      card,
+      "El stock debe ser un número entero igual o mayor a cero, o quedar vacío para no limitarlo.",
+      true,
+    );
     return;
   }
   if (name.length > 80 || description.length > 200) {
@@ -294,6 +367,8 @@ async function saveProduct(card) {
           imagePublicId,
           isNew: card.querySelector('[name="isNew"]').checked,
           sortOrder: Number(card.dataset.sortOrder),
+          stock,
+          soldOut: card.querySelector('[name="soldOut"]').checked,
         },
       },
     );

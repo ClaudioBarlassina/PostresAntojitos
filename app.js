@@ -73,6 +73,14 @@ function formatPrice(value) {
   return `$${new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 }).format(value)}`;
 }
 
+function getStockLimit(product) {
+  return Number.isSafeInteger(product.stock) && product.stock >= 0 ? product.stock : null;
+}
+
+function isProductSoldOut(product) {
+  return product.soldOut === true || getStockLimit(product) === 0;
+}
+
 function normalizeText(value) {
   return value
     .normalize("NFD")
@@ -98,8 +106,9 @@ function renderProducts() {
   const visibleProducts = getVisibleProducts();
   productGrid.replaceChildren(
     ...visibleProducts.map((product, index) => {
+      const soldOut = isProductSoldOut(product);
       const card = document.createElement("article");
-      card.className = "product-card";
+      card.className = `product-card${soldOut ? " is-sold-out" : ""}`;
       card.style.animationDelay = `${Math.min(index * 55, 330)}ms`;
 
       const photo = document.createElement("img");
@@ -145,9 +154,18 @@ function renderProducts() {
       addButton.type = "button";
       addButton.dataset.add = product.id;
       addButton.textContent = "+ Añadir";
+      if (soldOut) {
+        addButton.textContent = "Agotado";
+        addButton.disabled = true;
+      }
 
       card.append(photo, favoriteButton);
-      if (product.isNew) {
+      if (soldOut) {
+        const badge = document.createElement("span");
+        badge.className = "sold-out-badge";
+        badge.textContent = "Agotado";
+        card.append(badge);
+      } else if (product.isNew) {
         const badge = document.createElement("span");
         badge.className = "new-badge";
         badge.textContent = "Nuevo";
@@ -188,11 +206,13 @@ async function connectSharedCatalog() {
       products = remoteProducts;
       state.cart = readCart();
       state.favorites = readFavorites();
+      const cartAdjusted = reconcileCart();
       saveStorage(STORAGE_KEYS.cart, state.cart);
       saveStorage(STORAGE_KEYS.favorites, state.favorites);
       renderProducts();
       renderOrderBar();
       if (cartDialog.open) renderCart();
+      if (cartAdjusted) showToast("Ajustamos tu pedido según el stock disponible.");
     } catch (error) {
       console.error("No se pudo sincronizar el catálogo del servidor:", error);
       if (!hasLoadedRemoteCatalog) showToast("No pudimos actualizar el catálogo en línea.");
@@ -207,8 +227,50 @@ async function connectSharedCatalog() {
   }, 30000);
 }
 
+function reconcileCart() {
+  let changed = false;
+  for (const [productId, quantity] of Object.entries(state.cart)) {
+    const product = products.find((item) => item.id === productId);
+    if (!product || isProductSoldOut(product)) {
+      delete state.cart[productId];
+      changed = true;
+      continue;
+    }
+
+    const limit = getStockLimit(product);
+    if (limit !== null && quantity > limit) {
+      state.cart[productId] = limit;
+      changed = true;
+    }
+  }
+
+  if (changed) saveStorage(STORAGE_KEYS.cart, state.cart);
+  return changed;
+}
+
 function changeQuantity(productId, delta) {
-  const nextQuantity = (state.cart[productId] || 0) + delta;
+  const product = products.find((item) => item.id === productId);
+  if (!product) return false;
+
+  if (delta > 0 && isProductSoldOut(product)) {
+    showToast("Este antojito está agotado.");
+    return false;
+  }
+
+  const limit = getStockLimit(product);
+  const previousQuantity = state.cart[productId] || 0;
+  let nextQuantity = previousQuantity + delta;
+  let blockedByLimit = false;
+  if (delta > 0 && limit !== null && nextQuantity > limit) {
+    nextQuantity = limit;
+    blockedByLimit = true;
+    showToast(
+      limit === 0
+        ? "Este antojito está agotado."
+        : `Solo quedan ${limit} ${limit === 1 ? "unidad" : "unidades"}.`,
+    );
+  }
+
   if (nextQuantity <= 0) {
     delete state.cart[productId];
   } else {
@@ -217,6 +279,7 @@ function changeQuantity(productId, delta) {
   saveStorage(STORAGE_KEYS.cart, state.cart);
   renderOrderBar();
   if (cartDialog.open) renderCart();
+  return !blockedByLimit && nextQuantity !== previousQuantity;
 }
 
 function renderCart() {
@@ -249,6 +312,11 @@ function renderCart() {
       increase.dataset.quantity = `${product.id}:1`;
       increase.setAttribute("aria-label", `Agregar uno de ${product.name}`);
       increase.textContent = "+";
+      const limit = getStockLimit(product);
+      if (limit !== null && state.cart[product.id] >= limit) {
+        increase.disabled = true;
+        increase.setAttribute("aria-label", `No hay más stock de ${product.name}`);
+      }
       controls.append(decrease, quantity, increase);
       row.append(details, controls);
       return row;
@@ -337,8 +405,9 @@ productGrid.addEventListener("click", (event) => {
   if (!target) return;
 
   if (target.dataset.add) {
-    changeQuantity(target.dataset.add, 1);
-    showToast("¡Antojito agregado al pedido! 💕");
+    if (changeQuantity(target.dataset.add, 1)) {
+      showToast("¡Antojito agregado al pedido! 💕");
+    }
     return;
   }
 

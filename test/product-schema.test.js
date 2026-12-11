@@ -93,3 +93,101 @@ test("rejects invalid prices and product identifiers", () => {
     /identificador/,
   );
 });
+
+test("defaults stock to unlimited and soldOut to false", () => {
+  const product = normalizeProduct(
+    {
+      id: "oreo",
+      name: "Oreo",
+      description: "",
+      price: 5000,
+      image: "./assets/oreo.jpg",
+      isNew: false,
+      sortOrder: 0,
+    },
+    { cloudName },
+  );
+
+  assert.equal(product.stock, null);
+  assert.equal(product.soldOut, false);
+});
+
+test("accepts a finite stock and a manual sold-out flag", () => {
+  const product = normalizeProduct(
+    {
+      id: "oreo",
+      name: "Oreo",
+      description: "",
+      price: 5000,
+      image: "./assets/oreo.jpg",
+      isNew: false,
+      sortOrder: 0,
+      stock: 12,
+      soldOut: true,
+    },
+    { cloudName },
+  );
+
+  assert.equal(product.stock, 12);
+  assert.equal(product.soldOut, true);
+});
+
+test("allows zero stock", () => {
+  const product = normalizeProduct(
+    {
+      id: "oreo",
+      name: "Oreo",
+      description: "",
+      price: 5000,
+      image: "./assets/oreo.jpg",
+      isNew: false,
+      sortOrder: 0,
+      stock: 0,
+    },
+    { cloudName },
+  );
+
+  assert.equal(product.stock, 0);
+});
+
+test("rejects negative, fractional, and non-numeric stock", () => {
+  for (const stock of [-1, 2.5, Number.NaN, "5"]) {
+    assert.throws(
+      () =>
+        normalizeProduct(
+          {
+            id: "oreo",
+            name: "Oreo",
+            description: "",
+            price: 5000,
+            image: "./assets/oreo.jpg",
+            isNew: false,
+            sortOrder: 0,
+            stock,
+          },
+          { cloudName },
+        ),
+      /stock/,
+    );
+  }
+});
+
+test("rejects a non-boolean sold-out flag", () => {
+  assert.throws(
+    () =>
+      normalizeProduct(
+        {
+          id: "oreo",
+          name: "Oreo",
+          description: "",
+          price: 5000,
+          image: "./assets/oreo.jpg",
+          isNew: false,
+          sortOrder: 0,
+          soldOut: "true",
+        },
+        { cloudName },
+      ),
+    /agotado/,
+  );
+});

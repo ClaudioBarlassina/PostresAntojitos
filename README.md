@@ -28,6 +28,7 @@ Es una vitrina digital donde se muestran los postres disponibles, con su foto, d
 ### Catálogo de postres
 - Presentación visual de cada postre con imagen, nombre, descripción y precio.
 - Identificación de productos nuevos.
+- Productos agotados señalados con etiqueta: se ven en el catálogo pero no se pueden añadir al pedido.
 - Información clara de porción (aprox. 250/300 g) y modalidad de pedidos por encargo.
 
 ### Búsqueda y filtros
@@ -37,6 +38,7 @@ Es una vitrina digital donde se muestran los postres disponibles, con su foto, d
 ### Favoritos y pedido
 - Posibilidad de marcar postres como favoritos.
 - Carrito/pedido con resumen de productos seleccionados, cantidades y total.
+- El carrito respeta el stock disponible de cada producto.
 - Botón para continuar el pedido por WhatsApp con el mensaje listo para enviar.
 
 ### Experiencia de uso
@@ -46,6 +48,7 @@ Es una vitrina digital donde se muestran los postres disponibles, con su foto, d
 
 ### Gestión del catálogo (uso interno)
 - Incluye un panel privado de administración para actualizar nombres, precios, descripciones y fotos de los productos.
+- Control de stock por producto y opción de marcar un producto como agotado aunque todavía tenga stock.
 - Los cambios realizados en el catálogo se reflejan en la tienda.
 
 ## Estado

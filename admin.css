@@ -236,6 +236,31 @@
   font-size: 1.1rem;
 }
 
+.admin-product-heading {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.admin-stock-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--pink-soft);
+  color: #743b4a;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.admin-stock-chip.is-out {
+  background: #ece0de;
+  color: #7d5558;
+}
+
+.admin-product-card.is-sold-out {
+  border-color: #d9c3c0;
+  background: rgb(255 250 249 / 94%);
+}
+
 .admin-file-input {
   width: 100%;
   color: var(--muted);
