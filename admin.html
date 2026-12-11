@@ -59,12 +59,60 @@
 
         <p class="catalog-status" id="catalog-status" role="status"></p>
         <div class="catalog-actions">
+          <button class="admin-primary-button" id="new-product-button" type="button">+ Nuevo producto</button>
           <button class="admin-secondary-button" id="refresh-button" type="button">Actualizar</button>
           <button class="admin-primary-button" id="seed-button" type="button" hidden>Cargar productos iniciales</button>
         </div>
         <div class="admin-product-grid" id="admin-product-grid"></div>
       </section>
     </main>
+
+    <dialog class="admin-dialog" id="new-product-dialog" aria-labelledby="new-product-title">
+      <form class="admin-product-form" id="new-product-form">
+        <div class="dialog-header">
+          <div>
+            <p class="eyebrow">Sumá un postre al catálogo</p>
+            <h2 id="new-product-title">Nuevo producto</h2>
+          </div>
+          <button class="icon-button close-new-product" type="button" aria-label="Cerrar formulario">×</button>
+        </div>
+
+        <label class="admin-field">
+          Nombre
+          <input name="name" type="text" maxlength="80" required />
+        </label>
+        <label class="admin-field">
+          Descripción
+          <textarea name="description" maxlength="200" required></textarea>
+        </label>
+        <label class="admin-field">
+          Precio
+          <input name="price" type="number" min="0" step="1" inputmode="numeric" required />
+        </label>
+        <label class="admin-field">
+          Stock (vacío = sin límite)
+          <input name="stock" type="number" min="0" step="1" inputmode="numeric" placeholder="Sin límite" />
+        </label>
+        <label class="admin-field">
+          Foto del producto
+          <input class="admin-file-input" name="image" type="file" accept="image/jpeg,image/png,image/webp" required />
+        </label>
+        <img class="new-product-preview" id="new-product-preview" alt="Vista previa de la foto" hidden />
+        <label class="admin-new-toggle">
+          <input type="checkbox" name="isNew" />
+          Mostrar como novedad
+        </label>
+        <label class="admin-new-toggle">
+          <input type="checkbox" name="soldOut" />
+          Marcar como agotado (aunque haya stock)
+        </label>
+        <p class="new-product-message" id="new-product-message" role="alert"></p>
+        <div class="admin-dialog-actions">
+          <button class="admin-secondary-button close-new-product" type="button">Cancelar</button>
+          <button class="admin-primary-button" id="create-product-button" type="submit">Crear producto</button>
+        </div>
+      </form>
+    </dialog>
 
     <script src="./catalog-defaults.js"></script>
     <script src="./firebase-config.js"></script>

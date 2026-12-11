@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizeProduct } from "../product-schema.js";
+import { normalizeProduct, slugifyProductId } from "../product-schema.js";
 
 const cloudName = "antojitos";
 
@@ -110,6 +110,30 @@ test("defaults stock to unlimited and soldOut to false", () => {
 
   assert.equal(product.stock, null);
   assert.equal(product.soldOut, false);
+});
+
+test("defaults isNew to false when it is omitted", () => {
+  const product = normalizeProduct(
+    {
+      id: "oreo",
+      name: "Oreo",
+      description: "",
+      price: 5000,
+      image: "./assets/oreo.jpg",
+      sortOrder: 0,
+    },
+    { cloudName },
+  );
+
+  assert.equal(product.isNew, false);
+});
+
+test("builds a clean product identifier from the name", () => {
+  assert.equal(slugifyProductId("Crema con frutilla"), "crema-con-frutilla");
+  assert.equal(slugifyProductId("Tiramisú"), "tiramisu");
+  assert.equal(slugifyProductId("  Choco   Oreo!! "), "choco-oreo");
+  assert.equal(slugifyProductId(""), "producto");
+  assert.ok(slugifyProductId("a".repeat(120)).length <= 60);
 });
 
 test("accepts a finite stock and a manual sold-out flag", () => {

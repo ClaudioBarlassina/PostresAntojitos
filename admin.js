@@ -14,6 +14,12 @@ const productGrid = document.querySelector("#admin-product-grid");
 const seedButton = document.querySelector("#seed-button");
 const refreshButton = document.querySelector("#refresh-button");
 const signoutButton = document.querySelector("#signout-button");
+const newProductButton = document.querySelector("#new-product-button");
+const newProductDialog = document.querySelector("#new-product-dialog");
+const newProductForm = document.querySelector("#new-product-form");
+const newProductMessage = document.querySelector("#new-product-message");
+const newProductPreview = document.querySelector("#new-product-preview");
+const createProductButton = document.querySelector("#create-product-button");
 let firebase;
 let loginNotice = "";
 
@@ -408,6 +414,120 @@ async function seedMissingProducts() {
   }
 }
 
+function setNewProductMessage(message, isError = false) {
+  newProductMessage.textContent = message;
+  newProductMessage.classList.toggle("is-error", isError);
+}
+
+function clearNewProductPreview() {
+  if (newProductPreview.dataset.previewUrl) {
+    URL.revokeObjectURL(newProductPreview.dataset.previewUrl);
+    delete newProductPreview.dataset.previewUrl;
+  }
+  newProductPreview.hidden = true;
+  newProductPreview.removeAttribute("src");
+}
+
+function resetNewProductForm() {
+  newProductForm.reset();
+  setNewProductMessage("");
+  clearNewProductPreview();
+  createProductButton.disabled = false;
+}
+
+function openNewProductDialog() {
+  resetNewProductForm();
+  newProductDialog.showModal();
+}
+
+function updateNewProductPreview() {
+  clearNewProductPreview();
+  const file = newProductForm.querySelector('[name="image"]').files?.[0];
+  if (!file) return;
+
+  const previewUrl = URL.createObjectURL(file);
+  newProductPreview.dataset.previewUrl = previewUrl;
+  newProductPreview.src = previewUrl;
+  newProductPreview.hidden = false;
+}
+
+async function createProduct(event) {
+  event.preventDefault();
+  const name = newProductForm.querySelector('[name="name"]').value.trim();
+  const description = newProductForm.querySelector('[name="description"]').value.trim();
+  const priceText = newProductForm.querySelector('[name="price"]').value.trim();
+  const price = Number(priceText);
+  const stockText = newProductForm.querySelector('[name="stock"]').value.trim();
+  const stock = stockText === "" ? null : Number(stockText);
+  const file = newProductForm.querySelector('[name="image"]').files?.[0];
+
+  if (!name || !description || !priceText || !Number.isSafeInteger(price) || price < 0) {
+    setNewProductMessage("Ingresá un nombre, descripción y precio válido.", true);
+    return;
+  }
+  if (name.length > 80 || description.length > 200) {
+    setNewProductMessage(
+      "El nombre admite hasta 80 caracteres y la descripción hasta 200.",
+      true,
+    );
+    return;
+  }
+  if (stock !== null && (!Number.isSafeInteger(stock) || stock < 0)) {
+    setNewProductMessage(
+      "El stock debe ser un número entero igual o mayor a cero, o quedar vacío para no limitarlo.",
+      true,
+    );
+    return;
+  }
+  if (!file) {
+    setNewProductMessage("Elegí una foto para el producto.", true);
+    return;
+  }
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    setNewProductMessage("La foto debe ser JPG, PNG o WebP.", true);
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    setNewProductMessage("La foto debe pesar como máximo 5 MB.", true);
+    return;
+  }
+
+  createProductButton.disabled = true;
+  try {
+    setNewProductMessage("Subiendo foto a Cloudinary...");
+    const { image, imagePublicId } = await uploadProductImage(file);
+
+    setNewProductMessage("Creando producto...");
+    const result = await apiRequest("/api/admin/products", {
+      method: "POST",
+      body: {
+        name,
+        description,
+        price,
+        image,
+        imagePublicId,
+        stock,
+        isNew: newProductForm.querySelector('[name="isNew"]').checked,
+        soldOut: newProductForm.querySelector('[name="soldOut"]').checked,
+      },
+    });
+
+    newProductDialog.close();
+    try {
+      await loadProducts();
+      catalogStatus.textContent = `Se creó ${result.product?.name || name}.`;
+    } catch (refreshError) {
+      console.error("Se creó el producto, pero no se pudo actualizar el panel:", refreshError);
+      catalogStatus.textContent =
+        `Se creó ${result.product?.name || name}, pero no se pudo actualizar la lista.`;
+    }
+  } catch (error) {
+    console.error("No se pudo crear el producto:", error);
+    setNewProductMessage(error.message || "No se pudo crear el producto.", true);
+    createProductButton.disabled = false;
+  }
+}
+
 async function startAdmin() {
   if (!isConfigured()) {
     configNeeded.hidden = false;
@@ -449,6 +569,17 @@ async function startAdmin() {
     });
   });
   seedButton.addEventListener("click", seedMissingProducts);
+  newProductButton.addEventListener("click", openNewProductDialog);
+  newProductForm
+    .querySelector('[name="image"]')
+    .addEventListener("change", updateNewProductPreview);
+  newProductForm.addEventListener("submit", createProduct);
+  newProductForm.querySelectorAll(".close-new-product").forEach((button) => {
+    button.addEventListener("click", () => newProductDialog.close());
+  });
+  newProductDialog.addEventListener("click", (event) => {
+    if (event.target === newProductDialog) newProductDialog.close();
+  });
   productGrid.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;

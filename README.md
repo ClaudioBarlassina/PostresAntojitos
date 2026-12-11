@@ -48,6 +48,7 @@ Es una vitrina digital donde se muestran los postres disponibles, con su foto, d
 
 ### Gestión del catálogo (uso interno)
 - Incluye un panel privado de administración para actualizar nombres, precios, descripciones y fotos de los productos.
+- Alta de nuevos productos con foto, precio, stock y disponibilidad.
 - Control de stock por producto y opción de marcar un producto como agotado aunque todavía tenga stock.
 - Los cambios realizados en el catálogo se reflejan en la tienda.
 

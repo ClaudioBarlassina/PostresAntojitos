@@ -1,6 +1,19 @@
 const PRODUCT_ID_PATTERN = /^[a-z0-9-]{1,60}$/;
 const LOCAL_IMAGE_PATTERN = /^\.\/assets\/[a-z0-9_-]+\.(?:jpe?g|png|webp)$/i;
 
+export function slugifyProductId(name) {
+  const base = String(name ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 50)
+    .replace(/-+$/g, "");
+
+  return base || "producto";
+}
+
 export function normalizeProduct(input, { id = input?.id, cloudName }) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new Error("Los datos del producto no son válidos.");
@@ -26,7 +39,8 @@ export function normalizeProduct(input, { id = input?.id, cloudName }) {
   if (!Number.isSafeInteger(input.price) || input.price < 0) {
     throw new Error("El precio debe ser un número entero igual o mayor a cero.");
   }
-  if (typeof input.isNew !== "boolean") {
+  const isNew = input.isNew === undefined ? false : input.isNew;
+  if (typeof isNew !== "boolean") {
     throw new Error("El estado de novedad no es válido.");
   }
   if (!Number.isSafeInteger(input.sortOrder) || input.sortOrder < 0) {
@@ -77,7 +91,7 @@ export function normalizeProduct(input, { id = input?.id, cloudName }) {
     price: input.price,
     image,
     imagePublicId: imagePublicId || null,
-    isNew: input.isNew,
+    isNew,
     sortOrder: input.sortOrder,
     stock,
     soldOut,

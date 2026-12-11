@@ -7,7 +7,7 @@ import { getAuth } from "firebase-admin/auth";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { normalizeProduct } from "./product-schema.js";
+import { normalizeProduct, slugifyProductId } from "./product-schema.js";
 
 const rootDirectory = path.dirname(fileURLToPath(import.meta.url));
 const cloudinaryFolder = "postres-antojitos/products";
@@ -166,6 +166,22 @@ function publicProduct(product) {
   };
 }
 
+async function generateProductId(products, name) {
+  const base = slugifyProductId(name);
+  let candidate = base;
+  let suffix = 2;
+
+  while (await products.findOne({ _id: candidate }, { projection: { _id: 1 } })) {
+    candidate = `${base.slice(0, 55)}-${suffix}`;
+    suffix += 1;
+    if (suffix > 999) {
+      throw new Error("No se pudo generar un identificador único para el producto.");
+    }
+  }
+
+  return candidate;
+}
+
 app.get(
   "/api/products",
   async (req, res, next) => {
@@ -229,6 +245,48 @@ app.post("/api/admin/products/seed", authenticateAdmin, async (req, res, next) =
     );
 
     res.json({ inserted: result.upsertedCount });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/admin/products", authenticateAdmin, async (req, res, next) => {
+  try {
+    const products = req.app.locals.products;
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    if (!name) {
+      res.status(400).json({ error: "El nombre del producto es obligatorio." });
+      return;
+    }
+
+    const id = await generateProductId(products, name);
+    const lastProduct = await products.find({}).sort({ sortOrder: -1 }).limit(1).next();
+    const sortOrder =
+      Number.isSafeInteger(lastProduct?.sortOrder) && lastProduct.sortOrder >= 0
+        ? lastProduct.sortOrder + 1
+        : 0;
+
+    let product;
+    try {
+      product = normalizeProduct(
+        { ...req.body, sortOrder },
+        { id, cloudName: getCloudName() },
+      );
+    } catch (error) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+
+    const { id: productId, ...data } = product;
+    const now = new Date();
+    await products.insertOne({
+      _id: productId,
+      ...data,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    res.status(201).json({ product: publicProduct({ _id: productId, ...data }) });
   } catch (error) {
     next(error);
   }
