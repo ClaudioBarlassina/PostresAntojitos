@@ -228,10 +228,16 @@ function createProductCard(product, isSaved) {
   inventoryMessage.className = "inventory-save-message";
   inventoryMessage.setAttribute("role", "status");
 
-  inventory.append(inventoryTitle, trackingLabel, inventoryRow, inventorySaveButton);
+  inventory.append(
+    inventoryTitle,
+    trackingLabel,
+    inventoryRow,
+    inventorySaveButton,
+    inventoryMessage,
+  );
   if (!isSaved) {
     const note = document.createElement("p");
-    note.className = "stock-row-note";
+    note.className = "inventory-note";
     note.textContent = "Publicá el catálogo inicial para editar el inventario.";
     inventory.append(note);
   }
@@ -253,7 +259,6 @@ function createProductCard(product, isSaved) {
     description,
     price,
     inventory,
-    inventoryMessage,
     fileLabel,
     newLabel,
     message,
@@ -332,12 +337,23 @@ async function loadOrders() {
   ordersStatus.textContent = `${orders.length} pedidos pendientes.`;
 }
 
+function setInventoryMessage(productId, message, isError = false) {
+  const inventory = [...productGrid.querySelectorAll(".admin-inventory-controls")].find(
+    (item) => item.dataset.productId === productId,
+  );
+  const status = inventory?.querySelector(".inventory-save-message");
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle("is-error", isError);
+}
+
 async function saveInventory(productId, changes, row) {
   const controls = row.querySelectorAll("button, input");
+  const status = row.querySelector(".inventory-save-message");
   controls.forEach((control) => {
     control.disabled = true;
   });
-  catalogStatus.textContent = "Actualizando inventario...";
+  status.textContent = "Actualizando inventario...";
 
   try {
     await apiRequest(`/api/admin/products/${encodeURIComponent(productId)}/stock`, {
@@ -354,16 +370,23 @@ async function saveInventory(productId, changes, row) {
         control.disabled = false;
       });
     }
-    catalogStatus.textContent = error.message || "No se pudo actualizar el inventario.";
+    setInventoryMessage(
+      productId,
+      error.message || "No se pudo actualizar el inventario.",
+      true,
+    );
     return;
   }
 
   try {
     await loadProducts();
-    catalogStatus.textContent = "Inventario actualizado.";
+    setInventoryMessage(productId, "Inventario actualizado.");
   } catch (error) {
     console.error("Se guardó el inventario, pero no se pudo actualizar la lista:", error);
-    catalogStatus.textContent = "Se guardó el inventario, pero no se pudo actualizar la lista.";
+    controls.forEach((control) => {
+      control.disabled = false;
+    });
+    status.textContent = "Se guardó el inventario, pero no se pudo actualizar la lista.";
   }
 }
 
@@ -752,13 +775,16 @@ async function startAdmin() {
     const saveButton = target.closest("[data-save-stock]");
     if (!saveButton) return;
     const input = inventory.querySelector(".stock-quantity-input");
+    const status = inventory.querySelector(".inventory-save-message");
     if (!input.value.trim()) {
-      catalogStatus.textContent = "Ingresá un stock entero igual o mayor a cero.";
+      status.textContent = "Ingresá un stock entero igual o mayor a cero.";
+      status.classList.add("is-error");
       return;
     }
     const stock = Number(input.value);
     if (!Number.isSafeInteger(stock) || stock < 0) {
-      catalogStatus.textContent = "El stock debe ser un número entero igual o mayor a cero.";
+      status.textContent = "El stock debe ser un número entero igual o mayor a cero.";
+      status.classList.add("is-error");
       return;
     }
     saveInventory(inventory.dataset.productId, { stock }, inventory);

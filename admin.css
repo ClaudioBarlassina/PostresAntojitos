@@ -142,6 +142,7 @@
   cursor: pointer;
   font: inherit;
   font-weight: 800;
+  text-decoration: none;
   transition: transform 160ms ease, opacity 160ms ease;
 }
 
@@ -253,15 +254,13 @@
   font-size: 1.5rem;
 }
 
-.pending-orders-list,
-.stock-control-list {
+.pending-orders-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
 
-.pending-order-card,
-.stock-row {
+.pending-order-card {
   display: grid;
   align-content: start;
   gap: 12px;
@@ -278,15 +277,14 @@
   gap: 10px;
 }
 
-.pending-order-heading h3,
-.stock-product-name {
+.pending-order-heading h3 {
   margin: 0;
   color: var(--ink);
   font-size: 1rem;
 }
 
 .pending-order-heading time,
-.stock-row-note {
+.inventory-note {
   color: var(--muted);
   font-size: 0.78rem;
 }
@@ -313,12 +311,32 @@
   gap: 8px;
 }
 
-.stock-product-name {
-  grid-column: 1 / -1;
+.admin-inventory-controls {
+  display: grid;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fffaf9;
+}
+
+.inventory-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.inventory-control-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .stock-quantity-input {
-  width: 100%;
+  flex: 1;
+  min-width: 90px;
+  max-width: 140px;
   min-height: 42px;
   padding: 8px 10px;
   border: 1px solid #e8cccc;
@@ -327,15 +345,22 @@
   font: inherit;
 }
 
-.stock-row-note,
+.inventory-note,
 .orders-empty {
   margin: 0;
   color: var(--muted);
   font-size: 0.85rem;
 }
 
-.stock-row > .admin-primary-button {
-  width: 100%;
+.inventory-save-message {
+  min-height: 16px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.inventory-save-message.is-error {
+  color: #a5314e;
 }
 
 .admin-file-input {
@@ -439,8 +464,7 @@
     grid-template-columns: 1fr;
   }
 
-  .pending-orders-list,
-  .stock-control-list {
+  .pending-orders-list {
     grid-template-columns: 1fr;
   }
 }
@@ -463,7 +487,8 @@
     justify-content: stretch;
   }
 
-  .catalog-actions button {
+  .catalog-actions button,
+  .catalog-actions a {
     flex: 1;
     padding-right: 10px;
     padding-left: 10px;
