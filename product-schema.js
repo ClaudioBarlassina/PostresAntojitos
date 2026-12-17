@@ -50,15 +50,13 @@ export function normalizeProduct(input, { id = input?.id, cloudName }) {
     throw new Error("El enlace de la imagen es demasiado largo.");
   }
 
-  const stock = input.stock === undefined || input.stock === null ? null : input.stock;
-  if (stock !== null && (!Number.isSafeInteger(stock) || stock < 0)) {
-    throw new Error(
-      "El stock debe ser un número entero igual o mayor a cero, o quedar vacío para no limitarlo.",
-    );
+  const stock = input.stock === undefined || input.stock === null ? 0 : input.stock;
+  if (!Number.isSafeInteger(stock) || stock < 0) {
+    throw new Error("El stock debe ser un número entero igual o mayor a cero.");
   }
-  const soldOut = input.soldOut === undefined ? false : input.soldOut;
-  if (typeof soldOut !== "boolean") {
-    throw new Error("El estado de agotado no es válido.");
+  const trackStock = input.trackStock === undefined ? false : input.trackStock;
+  if (typeof trackStock !== "boolean") {
+    throw new Error("La configuración de seguimiento de stock no es válida.");
   }
 
   if (LOCAL_IMAGE_PATTERN.test(image)) {
@@ -94,6 +92,6 @@ export function normalizeProduct(input, { id = input?.id, cloudName }) {
     isNew,
     sortOrder: input.sortOrder,
     stock,
-    soldOut,
+    trackStock,
   };
 }

@@ -74,11 +74,12 @@ function formatPrice(value) {
 }
 
 function getStockLimit(product) {
-  return Number.isSafeInteger(product.stock) && product.stock >= 0 ? product.stock : null;
+  if (product.trackStock !== true) return null;
+  return Number.isSafeInteger(product.stock) && product.stock >= 0 ? product.stock : 0;
 }
 
-function isProductSoldOut(product) {
-  return product.soldOut === true || getStockLimit(product) === 0;
+function isOutOfStock(product) {
+  return product.trackStock === true && getStockLimit(product) === 0;
 }
 
 function normalizeText(value) {
@@ -106,9 +107,9 @@ function renderProducts() {
   const visibleProducts = getVisibleProducts();
   productGrid.replaceChildren(
     ...visibleProducts.map((product, index) => {
-      const soldOut = isProductSoldOut(product);
+      const outOfStock = isOutOfStock(product);
       const card = document.createElement("article");
-      card.className = `product-card${soldOut ? " is-sold-out" : ""}`;
+      card.className = `product-card${outOfStock ? " is-out-of-stock" : ""}`;
       card.style.animationDelay = `${Math.min(index * 55, 330)}ms`;
 
       const imageFrame = document.createElement("div");
@@ -153,18 +154,13 @@ function renderProducts() {
       addButton.type = "button";
       addButton.dataset.add = product.id;
       addButton.textContent = "+ Añadir";
-      if (soldOut) {
-        addButton.textContent = "Agotado";
+      if (outOfStock) {
+        addButton.textContent = "Sin stock";
         addButton.disabled = true;
       }
 
       imageFrame.append(photo, favoriteButton);
-      if (soldOut) {
-        const badge = document.createElement("span");
-        badge.className = "sold-out-badge";
-        badge.textContent = "Agotado";
-        imageFrame.append(badge);
-      } else if (product.isNew) {
+      if (product.isNew) {
         const badge = document.createElement("span");
         badge.className = "new-badge";
         badge.textContent = "Nuevo";
@@ -242,7 +238,7 @@ function reconcileCart() {
   let changed = false;
   for (const [productId, quantity] of Object.entries(state.cart)) {
     const product = products.find((item) => item.id === productId);
-    if (!product || isProductSoldOut(product)) {
+    if (!product || isOutOfStock(product)) {
       delete state.cart[productId];
       changed = true;
       continue;
@@ -263,23 +259,14 @@ function changeQuantity(productId, delta) {
   const product = products.find((item) => item.id === productId);
   if (!product) return false;
 
-  if (delta > 0 && isProductSoldOut(product)) {
-    showToast("Este antojito está agotado.");
-    return false;
-  }
-
   const limit = getStockLimit(product);
+  if (delta > 0 && limit === 0) return false;
   const previousQuantity = state.cart[productId] || 0;
   let nextQuantity = previousQuantity + delta;
   let blockedByLimit = false;
   if (delta > 0 && limit !== null && nextQuantity > limit) {
     nextQuantity = limit;
     blockedByLimit = true;
-    showToast(
-      limit === 0
-        ? "Este antojito está agotado."
-        : `Solo quedan ${limit} ${limit === 1 ? "unidad" : "unidades"}.`,
-    );
   }
 
   if (nextQuantity <= 0) {
@@ -358,7 +345,7 @@ function showToast(message) {
   }, 2400);
 }
 
-function createOrderMessage() {
+function createOrderMessage(orderId) {
   const lines = products
     .filter((product) => state.cart[product.id] > 0)
     .map((product) => {
@@ -369,32 +356,67 @@ function createOrderMessage() {
     (sum, product) => sum + product.price * (state.cart[product.id] || 0),
     0,
   );
-  return `¡Hola, Postres Antojitos! Quiero hacer este pedido:\n${lines.join("\n")}\n\nTotal: ${formatPrice(total)}\n¿Me confirman disponibilidad y entrega?`;
+  return `¡Hola, Postres Antojitos! Quiero hacer este pedido:\n${lines.join("\n")}\n\nTotal: ${formatPrice(total)}\nPedido: ${orderId}\n¿Me confirman disponibilidad y entrega?`;
 }
 
-function sendWhatsAppOrder() {
+async function sendWhatsAppOrder() {
   if (getCartCount() === 0) {
     showToast("Agregá un postre al carrito para armar tu pedido 🍓");
     return;
   }
 
-  const message = encodeURIComponent(createOrderMessage());
-  const destination = WHATSAPP_PHONE
-    ? `https://wa.me/${WHATSAPP_PHONE}?text=${message}`
-    : `https://wa.me/?text=${message}`;
-  window.open(destination, "_blank", "noopener,noreferrer");
+  const whatsappWindow = window.open("about:blank", "_blank");
+  if (whatsappWindow) whatsappWindow.opener = null;
+  const orderButtons = [
+    document.querySelector("#whatsapp-button"),
+    document.querySelector("#dialog-whatsapp-button"),
+  ];
+  orderButtons.forEach((button) => {
+    button.disabled = true;
+  });
 
-  state.cart = {};
-  saveStorage(STORAGE_KEYS.cart, state.cart);
-  renderOrderBar();
-  renderCart();
-  if (typeof cartDialog.close === "function" && cartDialog.open) cartDialog.close();
+  try {
+    const items = Object.entries(state.cart).map(([productId, quantity]) => ({
+      productId,
+      quantity,
+    }));
+    const response = await fetch("/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items }),
+      cache: "no-store",
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || "No se pudo registrar el pedido.");
+    }
 
-  showToast(
-    WHATSAPP_PHONE
-      ? "Se preparó tu pedido en WhatsApp."
-      : "Elegí el contacto de Postres Antojitos en WhatsApp para enviar tu pedido.",
-  );
+    const message = encodeURIComponent(createOrderMessage(result.id));
+    const destination = WHATSAPP_PHONE
+      ? `https://wa.me/${WHATSAPP_PHONE}?text=${message}`
+      : `https://wa.me/?text=${message}`;
+    if (whatsappWindow) {
+      whatsappWindow.location.replace(destination);
+    } else {
+      window.location.assign(destination);
+    }
+
+    state.cart = {};
+    saveStorage(STORAGE_KEYS.cart, state.cart);
+    renderOrderBar();
+    renderCart();
+    if (typeof cartDialog.close === "function" && cartDialog.open) cartDialog.close();
+
+    showToast("Registramos tu pedido pendiente. Confirmá el envío en WhatsApp.");
+  } catch (error) {
+    if (whatsappWindow) whatsappWindow.close();
+    console.error("No se pudo registrar el pedido:", error);
+    showToast(error.message || "No se pudo registrar el pedido. Conservamos tu carrito.");
+  } finally {
+    orderButtons.forEach((button) => {
+      button.disabled = false;
+    });
+  }
 }
 
 document.querySelectorAll(".filter-chip").forEach((button) => {

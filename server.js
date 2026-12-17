@@ -1,6 +1,6 @@
 ﻿import "dotenv/config";
 import express from "express";
-import { MongoClient } from "mongodb";
+import { MongoClient, ObjectId } from "mongodb";
 import { v2 as cloudinary } from "cloudinary";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
@@ -11,6 +11,22 @@ import { normalizeProduct, slugifyProductId } from "./product-schema.js";
 
 const rootDirectory = path.dirname(fileURLToPath(import.meta.url));
 const cloudinaryFolder = "postres-antojitos/products";
+const PRODUCT_ID_PATTERN = /^[a-z0-9-]{1,60}$/;
+const ORDER_ID_PATTERN = /^[a-f0-9]{24}$/i;
+
+class OrderConflictError extends Error {}
+
+function getProductInventory(product) {
+  const hasValidStock = Number.isSafeInteger(product.stock) && product.stock >= 0;
+  const trackStock =
+    typeof product.trackStock === "boolean" ? product.trackStock : hasValidStock;
+  const legacySoldOut = product.trackStock === undefined && product.soldOut === true;
+
+  return {
+    stock: legacySoldOut ? 0 : hasValidStock ? product.stock : 0,
+    trackStock: legacySoldOut ? true : trackStock,
+  };
+}
 
 function getCloudName() {
   return process.env.CLOUDINARY_CLOUD_NAME?.trim();
@@ -112,9 +128,10 @@ async function initialize() {
     globalForMongo.mongoClientPromise = mongoClient.connect().then(() => mongoClient);
   }
   const mongoClient = await globalForMongo.mongoClientPromise;
-  app.locals.products = mongoClient
-    .db(process.env.MONGODB_DATABASE)
-    .collection("products");
+  app.locals.mongoClient = mongoClient;
+  const database = mongoClient.db(process.env.MONGODB_DATABASE);
+  app.locals.products = database.collection("products");
+  app.locals.orders = database.collection("orders");
 
   return app;
 }
@@ -152,6 +169,7 @@ async function authenticateAdmin(req, res, next) {
 }
 
 function publicProduct(product) {
+  const inventory = getProductInventory(product);
   return {
     id: product._id,
     name: product.name,
@@ -161,8 +179,8 @@ function publicProduct(product) {
     imagePublicId: product.imagePublicId || null,
     isNew: product.isNew === true,
     sortOrder: product.sortOrder,
-    stock: Number.isSafeInteger(product.stock) && product.stock >= 0 ? product.stock : null,
-    soldOut: product.soldOut === true,
+    stock: inventory.stock,
+    trackStock: inventory.trackStock,
   };
 }
 
@@ -198,8 +216,224 @@ app.get(
   },
 );
 
+app.post("/api/orders", async (req, res, next) => {
+  try {
+    const inputItems = req.body?.items;
+    if (!Array.isArray(inputItems) || inputItems.length === 0 || inputItems.length > 50) {
+      res.status(400).json({ error: "El pedido debe incluir entre 1 y 50 productos." });
+      return;
+    }
+
+    const quantities = new Map();
+    for (const item of inputItems) {
+      if (
+        !item ||
+        typeof item.productId !== "string" ||
+        !PRODUCT_ID_PATTERN.test(item.productId) ||
+        !Number.isSafeInteger(item.quantity) ||
+        item.quantity < 1
+      ) {
+        res.status(400).json({ error: "El pedido contiene productos o cantidades inválidas." });
+        return;
+      }
+
+      const quantity = (quantities.get(item.productId) || 0) + item.quantity;
+      if (!Number.isSafeInteger(quantity)) {
+        res.status(400).json({ error: "La cantidad solicitada es demasiado grande." });
+        return;
+      }
+      quantities.set(item.productId, quantity);
+    }
+
+    const products = req.app.locals.products;
+    const savedProducts = await products
+      .find({ _id: { $in: [...quantities.keys()] } })
+      .toArray();
+    const productsById = new Map(savedProducts.map((product) => [product._id, product]));
+    const orderItems = [];
+
+    for (const [productId, quantity] of quantities) {
+      const product = productsById.get(productId);
+      if (!product) {
+        res.status(400).json({ error: "El catálogo cambió. Actualizá la página e intentá de nuevo." });
+        return;
+      }
+
+      const inventory = getProductInventory(product);
+      if (inventory.trackStock && quantity > inventory.stock) {
+        res.status(409).json({
+          error: `${product.name} ya no tiene la cantidad solicitada. Actualizá el catálogo.`,
+        });
+        return;
+      }
+
+      const subtotal = product.price * quantity;
+      if (!Number.isSafeInteger(subtotal)) {
+        res.status(400).json({ error: "El total del pedido es demasiado grande." });
+        return;
+      }
+      orderItems.push({ productId, name: product.name, quantity, price: product.price });
+    }
+
+    const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    if (!Number.isSafeInteger(total)) {
+      res.status(400).json({ error: "El total del pedido es demasiado grande." });
+      return;
+    }
+
+    const order = {
+      status: "pendiente",
+      items: orderItems,
+      total,
+      createdAt: new Date(),
+    };
+    const result = await req.app.locals.orders.insertOne(order);
+    res.status(201).json({ id: result.insertedId.toString(), order });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.get("/api/admin/session", authenticateAdmin, (req, res) => {
   res.json({ uid: req.adminIdentity.uid, email: req.adminIdentity.email || "" });
+});
+
+app.get("/api/admin/orders", authenticateAdmin, async (req, res, next) => {
+  try {
+    const orders = await req.app.locals.orders
+      .find({ status: "pendiente" })
+      .sort({ createdAt: -1 })
+      .toArray();
+    res.json(
+      orders.map(({ _id, ...order }) => ({ ...order, id: _id.toString() })),
+    );
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/api/admin/orders/:id/confirm", authenticateAdmin, async (req, res, next) => {
+  if (!ORDER_ID_PATTERN.test(req.params.id)) {
+    res.status(400).json({ error: "El identificador del pedido no es válido." });
+    return;
+  }
+
+  const id = new ObjectId(req.params.id);
+  const session = req.app.locals.mongoClient.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const order = await req.app.locals.orders.findOne(
+        { _id: id, status: "pendiente" },
+        { session },
+      );
+      if (!order) throw new OrderConflictError("El pedido ya no está pendiente.");
+
+      for (const item of order.items) {
+        const product = await req.app.locals.products.findOne(
+          { _id: item.productId },
+          { session },
+        );
+        if (!product) {
+          throw new OrderConflictError(
+            `No se encontró el producto ${item.name}. El pedido sigue pendiente.`,
+          );
+        }
+
+        const inventory = getProductInventory(product);
+        if (!inventory.trackStock) continue;
+        if (inventory.stock < item.quantity) {
+          throw new OrderConflictError(
+            `Stock insuficiente para ${item.name}. El pedido sigue pendiente.`,
+          );
+        }
+
+        const stockUpdate = await req.app.locals.products.updateOne(
+          { _id: item.productId, stock: { $gte: item.quantity } },
+          { $inc: { stock: -item.quantity }, $set: { updatedAt: new Date() } },
+          { session },
+        );
+        if (stockUpdate.matchedCount !== 1) {
+          throw new OrderConflictError(
+            `El stock de ${item.name} cambió. Actualizá el pedido e intentá de nuevo.`,
+          );
+        }
+      }
+
+      const orderUpdate = await req.app.locals.orders.updateOne(
+        { _id: id, status: "pendiente" },
+        { $set: { status: "confirmado", updatedAt: new Date() } },
+        { session },
+      );
+      if (orderUpdate.matchedCount !== 1) {
+        throw new OrderConflictError("El pedido ya no está pendiente.");
+      }
+    });
+
+    res.json({ status: "confirmado" });
+  } catch (error) {
+    if (error instanceof OrderConflictError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
+    next(error);
+  } finally {
+    await session.endSession();
+  }
+});
+
+app.post("/api/admin/orders/:id/cancel", authenticateAdmin, async (req, res, next) => {
+  try {
+    if (!ORDER_ID_PATTERN.test(req.params.id)) {
+      res.status(400).json({ error: "El identificador del pedido no es válido." });
+      return;
+    }
+
+    const result = await req.app.locals.orders.updateOne(
+      { _id: new ObjectId(req.params.id), status: "pendiente" },
+      { $set: { status: "cancelado", updatedAt: new Date() } },
+    );
+    if (result.matchedCount !== 1) {
+      res.status(409).json({ error: "El pedido ya no está pendiente." });
+      return;
+    }
+
+    res.json({ status: "cancelado" });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.patch("/api/admin/products/:id/stock", authenticateAdmin, async (req, res, next) => {
+  try {
+    const { stock, trackStock } = req.body || {};
+    const hasStock = Object.hasOwn(req.body || {}, "stock");
+    const hasTrackStock = Object.hasOwn(req.body || {}, "trackStock");
+    if (
+      (!hasStock && !hasTrackStock) ||
+      (hasStock && (!Number.isSafeInteger(stock) || stock < 0)) ||
+      (hasTrackStock && typeof trackStock !== "boolean")
+    ) {
+      res.status(400).json({ error: "Ingresá un stock y una configuración válidos." });
+      return;
+    }
+
+    const update = { updatedAt: new Date() };
+    if (hasStock) update.stock = stock;
+    if (hasTrackStock) update.trackStock = trackStock;
+    const result = await req.app.locals.products.updateOne(
+      { _id: req.params.id },
+      { $set: update },
+    );
+    if (result.matchedCount !== 1) {
+      res.status(404).json({ error: "No se encontró el producto." });
+      return;
+    }
+
+    const product = await req.app.locals.products.findOne({ _id: req.params.id });
+    res.json({ product: publicProduct(product) });
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.post("/api/admin/cloudinary/signature", authenticateAdmin, (req, res) => {
@@ -294,21 +528,33 @@ app.post("/api/admin/products", authenticateAdmin, async (req, res, next) => {
 
 app.put("/api/admin/products/:id", authenticateAdmin, async (req, res, next) => {
   try {
-    const product = normalizeProduct(req.body, {
-      id: req.params.id,
-      cloudName: getCloudName(),
-    });
-    const { id, ...data } = product;
     const products = req.app.locals.products;
+    const id = req.params.id;
     const existing = await products.findOne({ _id: id });
     if (!existing) {
       res.status(404).json({ error: "No se encontró el producto. Cargá el catálogo inicial primero." });
       return;
     }
 
+    const inventory = getProductInventory(existing);
+    let product;
+    try {
+      product = normalizeProduct(
+        {
+          ...req.body,
+          stock: req.body?.stock ?? inventory.stock,
+          trackStock: req.body?.trackStock ?? inventory.trackStock,
+        },
+        { id, cloudName: getCloudName() },
+      );
+    } catch (error) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+    const { id: productId, ...data } = product;
     await products.replaceOne(
-      { _id: id },
-      { _id: id, ...data, updatedAt: new Date() },
+      { _id: productId },
+      { _id: productId, ...data, updatedAt: new Date() },
     );
 
     let warning = "";
@@ -326,7 +572,7 @@ app.put("/api/admin/products/:id", authenticateAdmin, async (req, res, next) => 
       }
     }
 
-    res.json({ product: publicProduct({ _id: id, ...data }), warning });
+    res.json({ product: publicProduct({ _id: productId, ...data }), warning });
   } catch (error) {
     next(error);
   }
@@ -338,6 +584,7 @@ app.use("/api", (req, res) => {
 
 const publicFiles = [
   "/",
+  "/admin",
   "/index.html",
   "/admin.html",
   "/styles.css",
@@ -354,7 +601,12 @@ const publicFiles = [
 ];
 
 app.get(publicFiles, (req, res, next) => {
-  const fileName = req.path === "/" ? "index.html" : req.path.slice(1);
+  const fileName =
+    req.path === "/"
+      ? "index.html"
+      : req.path === "/admin"
+        ? "admin.html"
+        : req.path.slice(1);
   res.sendFile(path.join(rootDirectory, fileName), (error) => {
     if (error) next(error);
   });

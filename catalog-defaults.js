@@ -5,6 +5,8 @@ window.POSTRES_ANTOJITOS_DEFAULT_PRODUCTS = [
     description: "Galletitas Oreo y crema",
     price: 5000,
     image: "./assets/oreo.jpg",
+    stock: 0,
+    trackStock: false,
     sortOrder: 0,
   },
   {
@@ -14,6 +16,8 @@ window.POSTRES_ANTOJITOS_DEFAULT_PRODUCTS = [
     price: 5000,
     image: "./assets/tiramisu.jpg",
     isNew: true,
+    stock: 0,
+    trackStock: false,
     sortOrder: 1,
   },
   {
@@ -22,6 +26,8 @@ window.POSTRES_ANTOJITOS_DEFAULT_PRODUCTS = [
     description: "Dulce de leche y galletitas",
     price: 5000,
     image: "./assets/chocotorta.jpg",
+    stock: 0,
+    trackStock: false,
     sortOrder: 2,
   },
   {
@@ -31,6 +37,8 @@ window.POSTRES_ANTOJITOS_DEFAULT_PRODUCTS = [
     price: 5000,
     image: "./assets/frutilla.jpg",
     isNew: true,
+    stock: 0,
+    trackStock: false,
     sortOrder: 3,
   },
   {
@@ -39,6 +47,8 @@ window.POSTRES_ANTOJITOS_DEFAULT_PRODUCTS = [
     description: "Duraznos seleccionados",
     price: 5000,
     image: "./assets/durazno.jpg",
+    stock: 0,
+    trackStock: false,
     sortOrder: 4,
   },
   {
@@ -47,6 +57,8 @@ window.POSTRES_ANTOJITOS_DEFAULT_PRODUCTS = [
     description: "Doble chocolate y Oreo",
     price: 5000,
     image: "./assets/choco-oreo.jpg",
+    stock: 0,
+    trackStock: false,
     sortOrder: 5,
   },
 ];

@@ -3,7 +3,7 @@
 La tienda mantiene su diseño actual y usa estos servicios:
 
 - **Firebase Authentication** para iniciar sesión como administrador.
-- **MongoDB** para guardar nombres, descripciones y precios.
+- **MongoDB** para guardar productos, inventario y pedidos.
 - **Cloudinary** para guardar las fotos.
 - Un servidor Node.js que verifica el permiso de administrador y firma cada subida a Cloudinary.
 
@@ -50,9 +50,9 @@ npm install
 npm start
 ```
 
-Abrí `http://localhost:3000/admin.html`, iniciá sesión y elegí **Cargar productos iniciales**. Después podés modificar los textos y precios, o seleccionar una foto nueva desde el dispositivo. Las fotos se suben a Cloudinary con una firma temporal que el servidor entrega solo a tu UID autorizado.
+Abrí `http://localhost:3000/admin`, iniciá sesión y elegí **Cargar productos iniciales**. Después podés modificar los textos y precios, seleccionar una foto nueva, gestionar los pedidos pendientes y actualizar el inventario. Las fotos se suben a Cloudinary con una firma temporal que el servidor entrega solo a tu UID autorizado.
 
-La tienda consulta el catálogo del servidor al abrirse y lo actualiza cada 30 segundos. Para producción, alojá el servidor con HTTPS y configurá allí las variables privadas, incluyendo `FIREBASE_SERVICE_ACCOUNT_JSON`; no publiques la tienda como archivos estáticos separados del servidor.
+La tienda consulta el catálogo del servidor al abrirse y lo actualiza cada 30 segundos. Al iniciar un pedido por WhatsApp se guarda como pendiente; el stock solo se descuenta al confirmar la compra desde el panel. El descuento y la confirmación requieren una base MongoDB compatible con transacciones (Atlas cumple este requisito). Para producción, alojá el servidor con HTTPS y configurá allí las variables privadas, incluyendo `FIREBASE_SERVICE_ACCOUNT_JSON`; no publiques la tienda como archivos estáticos separados del servidor.
 
 ## Qué ya no hace falta
 
@@ -60,3 +60,4 @@ La tienda consulta el catálogo del servidor al abrirse y lo actualiza cada 30 s
 - No habilitar Firebase Storage.
 - No poner credenciales de MongoDB o Cloudinary en el navegador.
 - El documento `admins/{UID}` de Firestore ya no se usa: el servidor autoriza los UID indicados en `ADMIN_UIDS`.
+- Los productos antiguos con `stock` numérico conservan el seguimiento de inventario; los que tenían stock vacío quedan por encargo. Un `soldOut` manual anterior se interpreta como stock cero mientras se migra el producto desde el panel.

@@ -21,8 +21,8 @@
 
       <section class="admin-intro">
         <p class="eyebrow">Solo para el equipo</p>
-        <h1>Administrar catálogo <span aria-hidden="true">♡</span></h1>
-        <p>Editá nombres, precios, descripciones y fotos desde este panel. Los cambios se reflejan en la tienda.</p>
+        <h1>Administración <span aria-hidden="true">♡</span></h1>
+        <p>Gestioná pedidos, stock y catálogo. Los cambios se reflejan en la tienda.</p>
       </section>
 
       <p class="admin-notice" id="admin-status" role="status">Comprobando la configuración del panel...</p>
@@ -64,6 +64,18 @@
           <button class="admin-primary-button" id="seed-button" type="button" hidden>Cargar productos iniciales</button>
         </div>
         <div class="admin-product-grid" id="admin-product-grid"></div>
+
+        <section class="admin-section" aria-labelledby="pending-orders-title">
+          <h2 id="pending-orders-title">Pedidos pendientes</h2>
+          <p class="catalog-status" id="orders-status" role="status"></p>
+          <div class="pending-orders-list" id="pending-orders-list"></div>
+        </section>
+
+        <section class="admin-section" aria-labelledby="stock-control-title">
+          <h2 id="stock-control-title">Control de Stock</h2>
+          <p class="catalog-status" id="stock-status" role="status"></p>
+          <div class="stock-control-list" id="stock-control-list"></div>
+        </section>
       </section>
     </main>
 
@@ -90,8 +102,8 @@
           <input name="price" type="number" min="0" step="1" inputmode="numeric" required />
         </label>
         <label class="admin-field">
-          Stock (vacío = sin límite)
-          <input name="stock" type="number" min="0" step="1" inputmode="numeric" placeholder="Sin límite" />
+          Stock inicial
+          <input name="stock" type="number" min="0" step="1" inputmode="numeric" value="0" required />
         </label>
         <label class="admin-field">
           Foto del producto
@@ -103,8 +115,8 @@
           Mostrar como novedad
         </label>
         <label class="admin-new-toggle">
-          <input type="checkbox" name="soldOut" />
-          Marcar como agotado (aunque haya stock)
+          <input type="checkbox" name="trackStock" />
+          Controlar stock (desmarcado = por encargo)
         </label>
         <p class="new-product-message" id="new-product-message" role="alert"></p>
         <div class="admin-dialog-actions">

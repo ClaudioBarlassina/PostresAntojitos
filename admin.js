@@ -11,6 +11,10 @@ const adminPanel = document.querySelector("#admin-panel");
 const signedInEmail = document.querySelector("#signed-in-email");
 const catalogStatus = document.querySelector("#catalog-status");
 const productGrid = document.querySelector("#admin-product-grid");
+const ordersList = document.querySelector("#pending-orders-list");
+const ordersStatus = document.querySelector("#orders-status");
+const stockGrid = document.querySelector("#stock-control-list");
+const stockStatus = document.querySelector("#stock-status");
 const seedButton = document.querySelector("#seed-button");
 const refreshButton = document.querySelector("#refresh-button");
 const signoutButton = document.querySelector("#signout-button");
@@ -84,6 +88,10 @@ function setProductMessage(card, message, isError = false) {
   element.classList.toggle("is-error", isError);
 }
 
+function formatPrice(value) {
+  return `$${new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 }).format(value)}`;
+}
+
 function createField(labelText, name, value, type = "text") {
   const label = document.createElement("label");
   label.className = "admin-field";
@@ -120,27 +128,14 @@ function createProductCard(product, isSaved) {
   title.className = "admin-product-title";
   title.textContent = product.name;
 
-  const stockChip = document.createElement("span");
-  stockChip.className = "admin-stock-chip";
-  stockChip.setAttribute("role", "status");
-
   const heading = document.createElement("div");
   heading.className = "admin-product-heading";
-  heading.append(title, stockChip);
+  heading.append(title);
   top.append(preview, heading);
 
   const name = createField("Nombre", "name", product.name);
   const description = createField("Descripción", "description", product.description, "textarea");
   const price = createField("Precio", "price", String(product.price), "number");
-  const stockField = createField(
-    "Stock (vacío = sin límite)",
-    "stock",
-    Number.isSafeInteger(product.stock) ? String(product.stock) : "",
-    "number",
-  );
-  const stockInput = stockField.querySelector("input");
-  stockInput.placeholder = "Sin límite";
-
   const fileLabel = document.createElement("label");
   fileLabel.className = "admin-field";
   fileLabel.append(document.createTextNode("Foto del producto"));
@@ -181,41 +176,6 @@ function createProductCard(product, isSaved) {
   newToggle.disabled = !isSaved;
   newLabel.append(newToggle, document.createTextNode("Mostrar como novedad"));
 
-  const soldOutLabel = document.createElement("label");
-  soldOutLabel.className = "admin-new-toggle";
-  const soldOutToggle = document.createElement("input");
-  soldOutToggle.type = "checkbox";
-  soldOutToggle.name = "soldOut";
-  soldOutToggle.checked = product.soldOut === true;
-  soldOutToggle.disabled = !isSaved;
-  soldOutLabel.append(
-    soldOutToggle,
-    document.createTextNode("Marcar como agotado (aunque haya stock)"),
-  );
-
-  function updateStockChip() {
-    const rawStock = stockInput.value.trim();
-    const stockValue = rawStock === "" ? null : Number(rawStock);
-    const stockIsValid =
-      stockValue === null || (Number.isSafeInteger(stockValue) && stockValue >= 0);
-    const isOut = stockIsValid && (soldOutToggle.checked || stockValue === 0);
-
-    card.classList.toggle("is-sold-out", isOut);
-    stockChip.classList.toggle("is-out", isOut);
-    if (!stockIsValid) {
-      stockChip.textContent = "Stock inválido";
-    } else if (isOut) {
-      stockChip.textContent = "Agotado";
-    } else {
-      stockChip.textContent =
-        stockValue === null ? "Sin límite de stock" : `${stockValue} en stock`;
-    }
-  }
-
-  stockInput.addEventListener("input", updateStockChip);
-  soldOutToggle.addEventListener("change", updateStockChip);
-  updateStockChip();
-
   const message = document.createElement("p");
   message.className = "product-save-message";
   message.setAttribute("role", "status");
@@ -232,14 +192,210 @@ function createProductCard(product, isSaved) {
     name,
     description,
     price,
-    stockField,
     fileLabel,
     newLabel,
-    soldOutLabel,
     message,
     saveButton,
   );
   return card;
+}
+
+function renderStockControls(products, savedById) {
+  stockGrid.replaceChildren(
+    ...products.map((product) => {
+      const row = document.createElement("article");
+      row.className = "stock-row";
+      row.dataset.productId = product.id;
+
+      const name = document.createElement("h3");
+      name.className = "stock-product-name";
+      name.textContent = product.name;
+
+      const trackingLabel = document.createElement("label");
+      trackingLabel.className = "admin-new-toggle";
+      const trackingInput = document.createElement("input");
+      trackingInput.type = "checkbox";
+      trackingInput.checked = product.trackStock === true;
+      trackingInput.dataset.trackStock = product.id;
+      trackingInput.disabled = !savedById.has(product.id);
+      trackingLabel.append(trackingInput, document.createTextNode("Controlar stock"));
+
+      const quantity = document.createElement("input");
+      quantity.className = "stock-quantity-input";
+      quantity.type = "number";
+      quantity.min = "0";
+      quantity.step = "1";
+      quantity.inputMode = "numeric";
+      quantity.value = String(Number.isSafeInteger(product.stock) ? product.stock : 0);
+      quantity.setAttribute("aria-label", `Stock de ${product.name}`);
+      quantity.disabled = !savedById.has(product.id);
+
+      const stepButtons = document.createElement("div");
+      stepButtons.className = "stock-step-buttons";
+      for (const [delta, label] of [[1, "+1"], [-1, "-1"]]) {
+        const button = document.createElement("button");
+        button.className = "admin-secondary-button";
+        button.type = "button";
+        button.dataset.stockStep = String(delta);
+        button.textContent = label;
+        button.disabled = !savedById.has(product.id);
+        stepButtons.append(button);
+      }
+
+      const saveButton = document.createElement("button");
+      saveButton.className = "admin-primary-button";
+      saveButton.type = "button";
+      saveButton.dataset.saveStock = product.id;
+      saveButton.textContent = "Guardar";
+      saveButton.disabled = !savedById.has(product.id);
+
+      if (!savedById.has(product.id)) {
+        const note = document.createElement("p");
+        note.className = "stock-row-note";
+        note.textContent = "Publicá el catálogo inicial para editar este producto.";
+        row.append(name, trackingLabel, quantity, stepButtons, saveButton, note);
+      } else {
+        row.append(name, trackingLabel, quantity, stepButtons, saveButton);
+      }
+      return row;
+    }),
+  );
+}
+
+function renderOrders(orders) {
+  if (orders.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "orders-empty";
+    empty.textContent = "No hay pedidos pendientes.";
+    ordersList.replaceChildren(empty);
+    return;
+  }
+
+  ordersList.replaceChildren(
+    ...orders.map((order) => {
+      const card = document.createElement("article");
+      card.className = "pending-order-card";
+      card.dataset.orderId = order.id;
+
+      const heading = document.createElement("div");
+      heading.className = "pending-order-heading";
+      const title = document.createElement("h3");
+      title.textContent = `Pedido ${order.id.slice(-6)}`;
+      const date = document.createElement("time");
+      date.dateTime = order.createdAt;
+      date.textContent = new Intl.DateTimeFormat("es-AR", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(new Date(order.createdAt));
+      heading.append(title, date);
+
+      const items = document.createElement("ul");
+      items.className = "pending-order-items";
+      for (const item of order.items) {
+        const line = document.createElement("li");
+        line.textContent =
+          `${item.name} × ${item.quantity} — ${formatPrice(item.price * item.quantity)}`;
+        items.append(line);
+      }
+
+      const total = document.createElement("p");
+      total.className = "pending-order-total";
+      total.textContent = `Total: ${formatPrice(order.total)}`;
+
+      const actions = document.createElement("div");
+      actions.className = "pending-order-actions";
+      const confirm = document.createElement("button");
+      confirm.className = "admin-primary-button";
+      confirm.type = "button";
+      confirm.dataset.orderAction = "confirm";
+      confirm.textContent = "Confirmar compra";
+      const cancel = document.createElement("button");
+      cancel.className = "admin-secondary-button";
+      cancel.type = "button";
+      cancel.dataset.orderAction = "cancel";
+      cancel.textContent = "Cancelar";
+      actions.append(confirm, cancel);
+
+      card.append(heading, items, total, actions);
+      return card;
+    }),
+  );
+}
+
+async function loadOrders() {
+  ordersStatus.textContent = "Cargando pedidos pendientes...";
+  const orders = await apiRequest("/api/admin/orders");
+  if (!Array.isArray(orders)) {
+    throw new Error("El servidor devolvió una lista de pedidos inválida.");
+  }
+  renderOrders(orders);
+  ordersStatus.textContent = `${orders.length} pedidos pendientes.`;
+}
+
+async function saveInventory(productId, changes, row) {
+  const controls = row.querySelectorAll("button, input");
+  controls.forEach((control) => {
+    control.disabled = true;
+  });
+  stockStatus.textContent = "Actualizando inventario...";
+
+  try {
+    await apiRequest(`/api/admin/products/${encodeURIComponent(productId)}/stock`, {
+      method: "PATCH",
+      body: changes,
+    });
+  } catch (error) {
+    console.error(`No se pudo actualizar el stock de ${productId}:`, error);
+    stockStatus.textContent = error.message || "No se pudo actualizar el inventario.";
+    try {
+      await loadProducts();
+    } catch (refreshError) {
+      console.error("No se pudo restaurar el inventario mostrado:", refreshError);
+      controls.forEach((control) => {
+        control.disabled = false;
+      });
+    }
+    return;
+  }
+
+  try {
+    await loadProducts();
+    stockStatus.textContent = "Inventario actualizado.";
+  } catch (error) {
+    console.error("Se guardó el inventario, pero no se pudo actualizar la lista:", error);
+    stockStatus.textContent = "Se guardó el inventario, pero no se pudo actualizar la lista.";
+  }
+}
+
+async function updateOrder(orderId, action, card) {
+  const buttons = card.querySelectorAll("button");
+  buttons.forEach((button) => {
+    button.disabled = true;
+  });
+  ordersStatus.textContent =
+    action === "confirm" ? "Confirmando compra..." : "Cancelando pedido...";
+
+  try {
+    await apiRequest(`/api/admin/orders/${encodeURIComponent(orderId)}/${action}`, {
+      method: "POST",
+      body: {},
+    });
+  } catch (error) {
+    console.error(`No se pudo ${action === "confirm" ? "confirmar" : "cancelar"} el pedido:`, error);
+    ordersStatus.textContent = error.message || "No se pudo actualizar el pedido.";
+    buttons.forEach((button) => {
+      button.disabled = false;
+    });
+    return;
+  }
+
+  card.remove();
+  try {
+    await Promise.all([loadOrders(), loadProducts()]);
+  } catch (error) {
+    console.error("Se actualizó el pedido, pero no se pudo refrescar el panel:", error);
+    ordersStatus.textContent = "Se actualizó el pedido, pero no se pudo refrescar el panel.";
+  }
 }
 
 async function loadProducts() {
@@ -267,6 +423,7 @@ async function loadProducts() {
   productGrid.replaceChildren(
     ...products.map((product) => createProductCard(product, savedById.has(product.id))),
   );
+  renderStockControls(products, savedById);
   seedButton.hidden = missingProducts.length === 0;
   seedButton.textContent =
     savedProducts.length === 0 ? "Cargar productos iniciales" : "Completar productos faltantes";
@@ -318,23 +475,12 @@ async function saveProduct(card) {
   const description = card.querySelector('[name="description"]').value.trim();
   const priceInput = card.querySelector('[name="price"]');
   const price = Number(priceInput.value);
-  const stockInput = card.querySelector('[name="stock"]');
-  const stockText = stockInput.value.trim();
-  const stock = stockText === "" ? null : Number(stockText);
   const fileInput = card.querySelector('[name="image"]');
   const file = fileInput.files?.[0];
   const saveButton = card.querySelector("[data-save-product]");
 
   if (!name || !description || !priceInput.value.trim() || !Number.isSafeInteger(price) || price < 0) {
     setProductMessage(card, "Ingresá un nombre, descripción y precio válido.", true);
-    return;
-  }
-  if (stock !== null && (!Number.isSafeInteger(stock) || stock < 0)) {
-    setProductMessage(
-      card,
-      "El stock debe ser un número entero igual o mayor a cero, o quedar vacío para no limitarlo.",
-      true,
-    );
     return;
   }
   if (name.length > 80 || description.length > 200) {
@@ -373,8 +519,6 @@ async function saveProduct(card) {
           imagePublicId,
           isNew: card.querySelector('[name="isNew"]').checked,
           sortOrder: Number(card.dataset.sortOrder),
-          stock,
-          soldOut: card.querySelector('[name="soldOut"]').checked,
         },
       },
     );
@@ -458,7 +602,8 @@ async function createProduct(event) {
   const priceText = newProductForm.querySelector('[name="price"]').value.trim();
   const price = Number(priceText);
   const stockText = newProductForm.querySelector('[name="stock"]').value.trim();
-  const stock = stockText === "" ? null : Number(stockText);
+  const stock = stockText === "" ? 0 : Number(stockText);
+  const trackStock = newProductForm.querySelector('[name="trackStock"]').checked;
   const file = newProductForm.querySelector('[name="image"]').files?.[0];
 
   if (!name || !description || !priceText || !Number.isSafeInteger(price) || price < 0) {
@@ -472,9 +617,9 @@ async function createProduct(event) {
     );
     return;
   }
-  if (stock !== null && (!Number.isSafeInteger(stock) || stock < 0)) {
+  if (!Number.isSafeInteger(stock) || stock < 0) {
     setNewProductMessage(
-      "El stock debe ser un número entero igual o mayor a cero, o quedar vacío para no limitarlo.",
+      "El stock debe ser un número entero igual o mayor a cero.",
       true,
     );
     return;
@@ -507,8 +652,8 @@ async function createProduct(event) {
         image,
         imagePublicId,
         stock,
+        trackStock,
         isNew: newProductForm.querySelector('[name="isNew"]').checked,
-        soldOut: newProductForm.querySelector('[name="soldOut"]').checked,
       },
     });
 
@@ -567,6 +712,10 @@ async function startAdmin() {
       console.error("No se pudo actualizar el catálogo:", error);
       catalogStatus.textContent = error.message || "No se pudo actualizar el catálogo.";
     });
+    loadOrders().catch((error) => {
+      console.error("No se pudieron actualizar los pedidos:", error);
+      ordersStatus.textContent = error.message || "No se pudieron actualizar los pedidos.";
+    });
   });
   seedButton.addEventListener("click", seedMissingProducts);
   newProductButton.addEventListener("click", openNewProductDialog);
@@ -585,6 +734,52 @@ async function startAdmin() {
     if (!(target instanceof Element)) return;
     const button = target.closest("[data-save-product]");
     if (button) saveProduct(button.closest(".admin-product-card"));
+  });
+  ordersList.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const button = target.closest("[data-order-action]");
+    if (!button) return;
+    updateOrder(
+      button.closest(".pending-order-card").dataset.orderId,
+      button.dataset.orderAction,
+      button.closest(".pending-order-card"),
+    );
+  });
+  stockGrid.addEventListener("change", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || !target.matches("[data-track-stock]")) return;
+    const row = target.closest(".stock-row");
+    saveInventory(row.dataset.productId, { trackStock: target.checked }, row);
+  });
+  stockGrid.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const row = target.closest(".stock-row");
+    if (!row) return;
+
+    const stepButton = target.closest("[data-stock-step]");
+    if (stepButton) {
+      const input = row.querySelector(".stock-quantity-input");
+      const nextStock = Number(input.value) + Number(stepButton.dataset.stockStep);
+      if (!Number.isSafeInteger(nextStock) || nextStock < 0) return;
+      saveInventory(row.dataset.productId, { stock: nextStock }, row);
+      return;
+    }
+
+    const saveButton = target.closest("[data-save-stock]");
+    if (!saveButton) return;
+    const input = row.querySelector(".stock-quantity-input");
+    if (!input.value.trim()) {
+      stockStatus.textContent = "Ingresá un stock entero igual o mayor a cero.";
+      return;
+    }
+    const stock = Number(input.value);
+    if (!Number.isSafeInteger(stock) || stock < 0) {
+      stockStatus.textContent = "El stock debe ser un número entero igual o mayor a cero.";
+      return;
+    }
+    saveInventory(row.dataset.productId, { stock }, row);
   });
 
   firebase.onAuthStateChanged(firebase.auth, async (user) => {
@@ -605,12 +800,14 @@ async function startAdmin() {
     }
 
     showAdmin({ email: admin.email || user.email });
-    try {
-      await loadProducts();
-    } catch (error) {
+    loadProducts().catch((error) => {
       console.error("No se pudo cargar el catálogo para el panel:", error);
       catalogStatus.textContent = error.message || "No se pudo cargar el catálogo.";
-    }
+    });
+    loadOrders().catch((error) => {
+      console.error("No se pudieron cargar los pedidos:", error);
+      ordersStatus.textContent = error.message || "No se pudieron cargar los pedidos.";
+    });
   });
 }
 

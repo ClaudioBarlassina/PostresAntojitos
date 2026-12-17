@@ -94,7 +94,7 @@ test("rejects invalid prices and product identifiers", () => {
   );
 });
 
-test("defaults stock to unlimited and soldOut to false", () => {
+test("defaults to numeric zero stock without tracking", () => {
   const product = normalizeProduct(
     {
       id: "oreo",
@@ -108,8 +108,8 @@ test("defaults stock to unlimited and soldOut to false", () => {
     { cloudName },
   );
 
-  assert.equal(product.stock, null);
-  assert.equal(product.soldOut, false);
+  assert.equal(product.stock, 0);
+  assert.equal(product.trackStock, false);
 });
 
 test("defaults isNew to false when it is omitted", () => {
@@ -136,7 +136,7 @@ test("builds a clean product identifier from the name", () => {
   assert.ok(slugifyProductId("a".repeat(120)).length <= 60);
 });
 
-test("accepts a finite stock and a manual sold-out flag", () => {
+test("accepts a finite stock with stock tracking enabled", () => {
   const product = normalizeProduct(
     {
       id: "oreo",
@@ -147,13 +147,13 @@ test("accepts a finite stock and a manual sold-out flag", () => {
       isNew: false,
       sortOrder: 0,
       stock: 12,
-      soldOut: true,
+      trackStock: true,
     },
     { cloudName },
   );
 
   assert.equal(product.stock, 12);
-  assert.equal(product.soldOut, true);
+  assert.equal(product.trackStock, true);
 });
 
 test("allows zero stock", () => {
@@ -167,6 +167,7 @@ test("allows zero stock", () => {
       isNew: false,
       sortOrder: 0,
       stock: 0,
+      trackStock: true,
     },
     { cloudName },
   );
@@ -196,7 +197,7 @@ test("rejects negative, fractional, and non-numeric stock", () => {
   }
 });
 
-test("rejects a non-boolean sold-out flag", () => {
+test("rejects a non-boolean stock tracking flag", () => {
   assert.throws(
     () =>
       normalizeProduct(
@@ -208,10 +209,10 @@ test("rejects a non-boolean sold-out flag", () => {
           image: "./assets/oreo.jpg",
           isNew: false,
           sortOrder: 0,
-          soldOut: "true",
+          trackStock: "true",
         },
         { cloudName },
       ),
-    /agotado/,
+    /seguimiento de stock/,
   );
 });

@@ -1,8 +1,9 @@
-const CACHE_NAME = "postres-antojitos-v8";
+const CACHE_NAME = "postres-antojitos-v9";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./admin.html",
+  "./admin",
   "./admin.css",
   "./admin.js",
   "./styles.css",
@@ -67,6 +68,9 @@ self.addEventListener("fetch", (event) => {
         const cachedResponse = await caches.match(event.request);
         if (cachedResponse) return cachedResponse;
         if (event.request.mode === "navigate") {
+          if (requestUrl.pathname === "/admin") {
+            return caches.match("./admin.html");
+          }
           return caches.match("./index.html");
         }
         return Response.error();

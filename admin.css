@@ -243,23 +243,99 @@
   justify-items: start;
 }
 
-.admin-stock-chip {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--pink-soft);
-  color: #743b4a;
-  font-size: 0.7rem;
-  font-weight: 700;
+.admin-section {
+  margin-top: 36px;
 }
 
-.admin-stock-chip.is-out {
-  background: #ece0de;
-  color: #7d5558;
+.admin-section > h2 {
+  margin: 0;
+  font-family: "Segoe Script", "Comic Sans MS", cursive;
+  font-size: 1.5rem;
 }
 
-.admin-product-card.is-sold-out {
-  border-color: #d9c3c0;
-  background: rgb(255 250 249 / 94%);
+.pending-orders-list,
+.stock-control-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.pending-order-card,
+.stock-row {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 94%);
+}
+
+.pending-order-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pending-order-heading h3,
+.stock-product-name {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.pending-order-heading time,
+.stock-row-note {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.pending-order-items {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 19px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.pending-order-total {
+  margin: 0;
+  color: var(--pink-dark);
+  font-weight: 800;
+}
+
+.pending-order-actions,
+.stock-step-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stock-product-name {
+  grid-column: 1 / -1;
+}
+
+.stock-quantity-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid #e8cccc;
+  border-radius: 12px;
+  color: var(--ink);
+  font: inherit;
+}
+
+.stock-row-note,
+.orders-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.stock-row > .admin-primary-button {
+  width: 100%;
 }
 
 .admin-file-input {
@@ -360,6 +436,11 @@
 
 @media (max-width: 650px) {
   .admin-product-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pending-orders-list,
+  .stock-control-list {
     grid-template-columns: 1fr;
   }
 }

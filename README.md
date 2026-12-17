@@ -28,7 +28,7 @@ Es una vitrina digital donde se muestran los postres disponibles, con su foto, d
 ### Catálogo de postres
 - Presentación visual de cada postre con imagen, nombre, descripción y precio.
 - Identificación de productos nuevos.
-- Productos agotados señalados con etiqueta: se ven en el catálogo pero no se pueden añadir al pedido.
+- Los productos con stock controlado en cero siguen visibles, con la imagen atenuada y la compra deshabilitada.
 - Información clara de porción (aprox. 250/300 g) y modalidad de pedidos por encargo.
 
 ### Búsqueda y filtros
@@ -38,8 +38,8 @@ Es una vitrina digital donde se muestran los postres disponibles, con su foto, d
 ### Favoritos y pedido
 - Posibilidad de marcar postres como favoritos.
 - Carrito/pedido con resumen de productos seleccionados, cantidades y total.
-- El carrito respeta el stock disponible de cada producto.
-- Botón para continuar el pedido por WhatsApp con el mensaje listo para enviar.
+- El carrito limita las cantidades al stock disponible; los productos por encargo no tienen límite.
+- Al continuar por WhatsApp se registra un pedido pendiente, sin descontar stock.
 
 ### Experiencia de uso
 - Diseño cálido y visual, enfocado en destacar los productos.
@@ -47,11 +47,13 @@ Es una vitrina digital donde se muestran los postres disponibles, con su foto, d
 - Puede instalarse como app en el dispositivo para acceder más rápido.
 
 ### Gestión del catálogo (uso interno)
-- Incluye un panel privado de administración para actualizar nombres, precios, descripciones y fotos de los productos.
-- Alta de nuevos productos con foto, precio, stock y disponibilidad.
-- Control de stock por producto y opción de marcar un producto como agotado aunque todavía tenga stock.
+- Incluye un panel privado en `/admin` para gestionar pedidos, inventario y catálogo.
+- La confirmación de un pedido descuenta stock; cancelarlo no modifica el inventario.
+- Control de stock por producto o modalidad por encargo sin límite.
 - Los cambios realizados en el catálogo se reflejan en la tienda.
 
 ## Estado
 
 Proyecto preparado para mostrar y gestionar el catálogo de Postres Antojitos de forma digital.
+
+Los pedidos se guardan en la colección MongoDB `orders`, en la misma base que `products`. La confirmación usa transacciones MongoDB para descontar el inventario de forma atómica; el despliegue debe soportar transacciones (por ejemplo, MongoDB Atlas).

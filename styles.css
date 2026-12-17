@@ -446,7 +446,7 @@ input:focus-visible {
   transform: none;
 }
 
-.product-card.is-sold-out .product-photo {
+.product-card.is-out-of-stock .product-photo {
   filter: grayscale(0.3);
   opacity: 0.6;
 }
@@ -463,20 +463,6 @@ input:focus-visible {
   color: #795b47;
   font-size: 0.9rem;
   font-weight: 700;
-}
-
-.sold-out-badge {
-  position: absolute;
-  z-index: 2;
-  top: 20px;
-  left: 17px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: #7d5558;
-  color: #fff;
-  font-size: 0.9rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
 }
 
 .empty-state {
