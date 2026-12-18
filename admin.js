@@ -219,19 +219,6 @@ function createProductCard(product, isSaved) {
   quantity.disabled = !isSaved;
   inventoryRow.append(quantity);
 
-  const stepButtons = document.createElement("div");
-  stepButtons.className = "stock-step-buttons";
-  for (const [delta, label] of [[1, "+1"], [-1, "-1"]]) {
-    const button = document.createElement("button");
-    button.className = "admin-secondary-button";
-    button.type = "button";
-    button.dataset.stockStep = String(delta);
-    button.textContent = label;
-    button.disabled = !isSaved;
-    stepButtons.append(button);
-  }
-  inventoryRow.append(stepButtons);
-
   const inventorySaveButton = document.createElement("button");
   inventorySaveButton.className = "admin-secondary-button inventory-save-button";
   inventorySaveButton.type = "button";
@@ -787,15 +774,6 @@ async function startAdmin() {
 
     const inventory = target.closest(".admin-inventory-controls");
     if (!inventory) return;
-
-    const stepButton = target.closest("[data-stock-step]");
-    if (stepButton) {
-      const input = inventory.querySelector(".stock-quantity-input");
-      const nextStock = Number(input.value) + Number(stepButton.dataset.stockStep);
-      if (!Number.isSafeInteger(nextStock) || nextStock < 0) return;
-      saveInventory(inventory.dataset.productId, { stock: nextStock }, inventory);
-      return;
-    }
 
     const saveButton = target.closest("[data-save-stock]");
     if (!saveButton) return;

@@ -366,8 +366,7 @@
   font-weight: 800;
 }
 
-.pending-order-actions,
-.stock-step-buttons {
+.pending-order-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
