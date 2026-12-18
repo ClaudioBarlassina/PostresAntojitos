@@ -57,20 +57,48 @@
           <button class="admin-secondary-button" id="signout-button" type="button">Cerrar sesión</button>
         </div>
 
-        <p class="catalog-status" id="catalog-status" role="status"></p>
-        <div class="catalog-actions">
-          <button class="admin-primary-button" id="new-product-button" type="button">+ Nuevo producto</button>
-          <button class="admin-secondary-button" id="refresh-button" type="button">Actualizar</button>
-          <a class="admin-secondary-button" href="#pending-orders-title">Pedidos pendientes</a>
-          <button class="admin-primary-button" id="seed-button" type="button" hidden>Cargar productos iniciales</button>
+        <div class="admin-tabs" role="tablist" aria-label="Secciones del panel">
+          <button
+            class="admin-tab is-active"
+            role="tab"
+            aria-selected="true"
+            aria-controls="tab-products"
+            id="tab-products-btn"
+            data-tab="products"
+            type="button"
+          >
+            Productos
+          </button>
+          <button
+            class="admin-tab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="tab-orders"
+            id="tab-orders-btn"
+            data-tab="orders"
+            type="button"
+          >
+            Pedidos pendientes <span class="tab-badge" id="orders-tab-count">(0)</span>
+          </button>
         </div>
-        <div class="admin-product-grid" id="admin-product-grid"></div>
 
-        <section class="admin-section" aria-labelledby="pending-orders-title">
-          <h2 id="pending-orders-title">Pedidos pendientes</h2>
-          <p class="catalog-status" id="orders-status" role="status"></p>
+        <div class="admin-tab-panel" role="tabpanel" id="tab-products" aria-labelledby="tab-products-btn" data-tab-panel="products">
+          <p class="catalog-status" id="catalog-status" role="status"></p>
+          <div class="catalog-actions">
+            <button class="admin-primary-button" id="new-product-button" type="button">+ Nuevo producto</button>
+            <button class="admin-secondary-button" id="refresh-button" type="button" data-refresh>Actualizar</button>
+            <button class="admin-primary-button" id="seed-button" type="button" hidden>Cargar productos iniciales</button>
+          </div>
+          <div class="admin-product-grid" id="admin-product-grid"></div>
+        </div>
+
+        <div class="admin-tab-panel" role="tabpanel" id="tab-orders" aria-labelledby="tab-orders-btn" data-tab-panel="orders" hidden>
+          <div class="orders-panel-header">
+            <p class="catalog-status" id="orders-status" role="status"></p>
+            <button class="admin-secondary-button" type="button" data-refresh>Actualizar</button>
+          </div>
           <div class="pending-orders-list" id="pending-orders-list"></div>
-        </section>
+        </div>
 
       </section>
     </main>

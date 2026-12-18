@@ -13,8 +13,11 @@ const catalogStatus = document.querySelector("#catalog-status");
 const productGrid = document.querySelector("#admin-product-grid");
 const ordersList = document.querySelector("#pending-orders-list");
 const ordersStatus = document.querySelector("#orders-status");
+const ordersTabCount = document.querySelector("#orders-tab-count");
 const seedButton = document.querySelector("#seed-button");
-const refreshButton = document.querySelector("#refresh-button");
+const refreshButtons = document.querySelectorAll("[data-refresh]");
+const adminTabs = document.querySelectorAll(".admin-tab");
+const adminTabPanels = document.querySelectorAll(".admin-tab-panel");
 const signoutButton = document.querySelector("#signout-button");
 const newProductButton = document.querySelector("#new-product-button");
 const newProductDialog = document.querySelector("#new-product-dialog");
@@ -78,6 +81,18 @@ function showAdmin(user) {
   adminPanel.hidden = false;
   signedInEmail.textContent = user.email || "Sesión iniciada";
   adminStatus.textContent = "";
+}
+
+function setActiveTab(tabName) {
+  adminTabs.forEach((tab) => {
+    const isActive = tab.dataset.tab === tabName;
+    tab.classList.toggle("is-active", isActive);
+    tab.setAttribute("aria-selected", String(isActive));
+    tab.setAttribute("tabindex", isActive ? "0" : "-1");
+  });
+  adminTabPanels.forEach((panel) => {
+    panel.hidden = panel.dataset.tabPanel !== tabName;
+  });
 }
 
 function setProductMessage(card, message, isError = false) {
@@ -335,6 +350,9 @@ async function loadOrders() {
   }
   renderOrders(orders);
   ordersStatus.textContent = `${orders.length} pedidos pendientes.`;
+  if (ordersTabCount) {
+    ordersTabCount.textContent = `(${orders.length})`;
+  }
 }
 
 function setInventoryMessage(productId, message, isError = false) {
@@ -729,14 +747,21 @@ async function startAdmin() {
   });
 
   signoutButton.addEventListener("click", () => firebase.signOut(firebase.auth));
-  refreshButton.addEventListener("click", () => {
-    loadProducts().catch((error) => {
-      console.error("No se pudo actualizar el catálogo:", error);
-      catalogStatus.textContent = error.message || "No se pudo actualizar el catálogo.";
+  adminTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      setActiveTab(tab.dataset.tab);
     });
-    loadOrders().catch((error) => {
-      console.error("No se pudieron actualizar los pedidos:", error);
-      ordersStatus.textContent = error.message || "No se pudieron actualizar los pedidos.";
+  });
+  refreshButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      loadProducts().catch((error) => {
+        console.error("No se pudo actualizar el catálogo:", error);
+        catalogStatus.textContent = error.message || "No se pudo actualizar el catálogo.";
+      });
+      loadOrders().catch((error) => {
+        console.error("No se pudieron actualizar los pedidos:", error);
+        ordersStatus.textContent = error.message || "No se pudieron actualizar los pedidos.";
+      });
     });
   });
   seedButton.addEventListener("click", seedMissingProducts);
